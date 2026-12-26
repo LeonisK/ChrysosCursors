@@ -2,7 +2,7 @@
 
 《崩坏：星穹铁道》翁法罗斯主题的 Windows 鼠标指针工具。13 位黄金裔各有 16 个静态表情，共 208 个独立动作。默认的「逐火同行」把 13 位角色放进同一套方案，输入文字时那刻夏批论文，移动时赛飞儿背着钱袋跑，忙碌时蝴蝶停在遐蝶鼻尖。
 
-[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.0/ChrysosCursors-1.0.0.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.0/ChrysosCursors-1.0.0-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
+[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.1/ChrysosCursors-1.0.1.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.1/ChrysosCursors-1.0.1-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
 
 ![逐火同行桌面版，右侧是翁法罗斯双环星带和麦田](docs/preview.png)
 

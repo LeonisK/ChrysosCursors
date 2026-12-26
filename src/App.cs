@@ -17,8 +17,8 @@ using Brush=System.Windows.Media.Brush;
 [assembly:System.Reflection.AssemblyTitle("逐火指针")]
 [assembly:System.Reflection.AssemblyDescription("翁法罗斯 · 黄金裔桌面指针")]
 [assembly:System.Reflection.AssemblyProduct("逐火指针")]
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 class Studio:Window {
     const int W=1140,H=794;
@@ -77,7 +77,7 @@ class Studio:Window {
     }
 
     public Studio(Theme data){
-        theme=data;Title="逐火指针  ·  黄金裔   v1.0.0";Background=ink;
+        theme=data;Title="逐火指针  ·  黄金裔   v1.0.1";Background=ink;
         FontFamily=new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
@@ -174,29 +174,10 @@ class Studio:Window {
             b.MouseEnter+=(s,e)=>ShowPose(j);b.GotKeyboardFocus+=(s,e)=>ShowPose(j);
         }
     }
-    // Two independent scenery layers keep the horizon level under the oblique sky.
-    Brush Landscape(){
-        var canvas=new Canvas{Width=417,Height=300,ClipToBounds=true,Background=B("#0C1230")};
-        var fade=new LinearGradientBrush(Colors.Transparent,Colors.White,90);
-        fade.GradientStops[0].Offset=.46;fade.GradientStops[1].Offset=.64;
-        Add(canvas,new Image{Source=theme.Sky,Stretch=Stretch.Fill,OpacityMask=fade,
-            Clip=new RectangleGeometry(new Rect(0,136,417,164))},0,0,417,300);
-        var mask=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(0,1)};
-        foreach(double p in new[]{0,.09,.405,.54})
-            mask.GradientStops.Add(new GradientStop(p==0||p==.54?Colors.Transparent:Colors.White,p));
-        var sides=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,0)};
-        foreach(double p in new[]{.05,.105,.895,.95})
-            sides.GradientStops.Add(new GradientStop(p==.05||p==.95?Colors.Transparent:Colors.White,p));
-        var sky=Add(canvas,new Border{OpacityMask=sides,Child=new Image{Source=theme.Sky,Stretch=Stretch.Fill,OpacityMask=mask}},-8,28,433,281);
-        sky.RenderTransformOrigin=new Point(.5,.25);
-        sky.RenderTransform=new RotateTransform(-16);
-        canvas.Measure(new Size(417,300));canvas.Arrange(new Rect(0,0,417,300));
-        return new VisualBrush(canvas){Stretch=Stretch.Fill};
-    }
     void Side(){
         const int x=689,w=419;
         Round(page,x,213,w,551,panel,line,15);
-        landscape=Landscape();
+        landscape=new ImageBrush(theme.Sky){Stretch=Stretch.UniformToFill};
         scene=Round(page,x+1,214,w-2,300,landscape,Brushes.Transparent,14,0);
         scene.CornerRadius=new CornerRadius(14,14,0,0);
         large=Pic(page,theme.Art(hero,0),x+128,326,162);

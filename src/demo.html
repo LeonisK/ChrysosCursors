@@ -31,10 +31,7 @@ small,footer,p{color:var(--muted);font-size:13px}
 .cell{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:111px;user-select:none;font-size:14px}
 .cell img{width:75px;pointer-events:none}
 aside{flex:1;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#17243d;min-width:0}
-#view{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.39;background:#0c1230;display:grid;place-items:end center;padding-bottom:2%;--scene:url("/*SKY*/")}
-#view:before,#view:after{content:"";position:absolute;inset:0;z-index:-1;background:var(--scene) center/100% 100%}
-#view:before{mask-image:linear-gradient(transparent 46%,white 64%)}
-#view:after{inset:9.3% -2% auto;height:94%;transform-origin:50% 25%;transform:rotate(-16deg);mask-image:linear-gradient(transparent,white 9% 40.5%,transparent 54%),linear-gradient(90deg,transparent 5%,white 10.5% 89.5%,transparent 95%);mask-composite:intersect}
+#view{display:grid;place-items:end center;aspect-ratio:1.39;padding-bottom:2%;background:center/cover url("/*SKY*/")}
 #view img{max-width:39%;pointer-events:none}
 output{display:block;text-align:center;color:var(--gold);font-size:17px;font-weight:bold;padding:13px 0}
 .controls{justify-content:space-between;padding:0 18px 14px}

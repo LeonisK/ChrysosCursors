@@ -1,0 +1,11 @@
+/.tmp/
+/build/
+/release/
+/dist/
+*.msi
+*.zip
+*.reg
+*.log
+*.user
+.vs/
+Thumbs.db

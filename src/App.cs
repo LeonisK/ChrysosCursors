@@ -17,13 +17,13 @@ using Brush=System.Windows.Media.Brush;
 [assembly:System.Reflection.AssemblyTitle("逐火指针")]
 [assembly:System.Reflection.AssemblyDescription("翁法罗斯 · 黄金裔桌面指针")]
 [assembly:System.Reflection.AssemblyProduct("逐火指针")]
-[assembly:System.Reflection.AssemblyVersion("1.0.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.3.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.3.0")]
 
-class Studio:Window {
+partial class Studio:Window {
     const int W=1140,H=794;
     readonly Theme theme;
-    readonly Settings settings=new Settings();
+    readonly Settings settings;
     readonly Canvas page=new Canvas{Width=W,Height=H};
     readonly Brush ink=B("#10172B"),paper=B("#F7F4EC"),gold=B("#F7D797"),muted=B("#ACBAD5"),line=B("#35445F"),tile=B("#1B2741"),panel=B("#18243C");
     readonly Brush[] accent=SetInfo.Accent.Select(hex=>B("#"+hex)).ToArray();
@@ -76,8 +76,9 @@ class Studio:Window {
         return b;
     }
 
-    public Studio(Theme data){
-        theme=data;Title="逐火指针  ·  黄金裔   v1.0.1";Background=ink;
+    public Studio(Theme data,Settings environment=null){
+        settings=environment??new Settings();
+        theme=data;Title="逐火指针  ·  黄金裔   v1.0.3";Background=ink;
         FontFamily=new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
@@ -98,10 +99,20 @@ class Studio:Window {
         var monitor=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
         monitor.Tick+=(s,e)=>CheckDesktopSize();
         Loaded+=(s,e)=>{if(IsVisible){CheckDesktopSize();monitor.Start();}};
+        Closing+=(s,e)=>{
+            if(!settings.HasTemporary)return;
+            try{RestoreSession();}
+            catch(Exception ex){
+                e.Cancel=MessageBox.Show(this,ex.Message+"\n\n仍要关闭吗？未恢复的指针可在 Windows 鼠标属性中重选。",
+                    "恢复原指针",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes;
+            }
+        };
         Closed+=(s,e)=>monitor.Stop();
     }
+    int temporary=-1,tempSize;
     int previousWidth;
     void CheckDesktopSize(){
+        if(temporary>=0)return;
         try{
             int size;
             int active=settings.Current(out size);
@@ -246,7 +257,7 @@ class Studio:Window {
     void ChooseSize(int size){
         chosen=size;live=settings.Current(out liveSize);
         UpdateCursors();UpdateStatus();
-        if(live==hero)Change(hero);
+        if(temporary>=0){if(temporary==hero)UseTemporary();}else if(live==hero)Change(hero);
     }
     void UpdateCursors(){
         int px=Math.Min(256,(int)Math.Round(chosen*dpi));
@@ -263,18 +274,46 @@ class Studio:Window {
         Mouse.UpdateCursor();
     }
     void UpdateStatus(){
-        restore.IsEnabled=settings.CanRestore;
+        restore.IsEnabled=temporary>=0||settings.CanRestore;
+        if(temporary>=0){
+            apply.IsEnabled=hero!=temporary||chosen!=tempSize;
+            sizeHint.Text=hero==temporary?"切换大小仅在本次生效":"切换方案仅在本次生效";
+            status.Text="临时使用  ·  "+SetInfo.Name[temporary]+"  ·  退出窗口时恢复";
+            return;
+        }
         apply.IsEnabled=live!=hero||chosen!=liveSize||!settings.SizeMatches(chosen);
         sizeHint.Text=live==hero?"切换大小会立即更新桌面":"仅在窗口内预览，应用后生效";
         status.Text=apply.IsEnabled?"应用前自动备份当前指针和大小":"桌面正在使用  ·  "+SetInfo.Name[live]+"  ·  "+SetInfo.ScaleNames[Array.IndexOf(options,liveSize)];
     }
+    void RestoreSession(){
+        try{settings.ResetTemporary();}
+        catch(IOException){settings.ResetTemporary();}
+    }
+    void EndTemporary(){
+        RestoreSession();temporary=-1;
+        live=settings.Current(out liveSize);UpdateStatus();
+        status.Text="已结束临时使用，恢复了之前的指针";
+    }
+    void UseTemporary(){
+        try{settings.Temporary(theme,hero,chosen);temporary=hero;tempSize=chosen;UpdateStatus();}
+        catch(Exception e){
+            temporary=settings.HasTemporary?hero:-1;
+            UpdateStatus();
+            MessageBox.Show(this,e.Message+"\n请尝试导出指针包，再从 Windows 鼠标属性中选用。","临时使用失败");
+        }
+    }
     void Change(int k){
         try{
+            if(temporary>=0){if(k<0)EndTemporary();else UseTemporary();return;}
             settings.Change(k,chosen);
             live=settings.Current(out liveSize);UpdateStatus();
             if(k<0)status.Text="已恢复原设置，保留了其他程序更换的指针";
+        }catch(Settings.AccessDenied e){
+            if(k<0){MessageBox.Show(this,e.Message+"\n请关闭窗口，从开始菜单或文件资源管理器重新打开逐火指针后恢复。备份已保留。","未能恢复");return;}
+            if(MessageBox.Show(this,e.Message+"\n\n要仅本次使用所选指针吗？不会写入注册表，关闭窗口或点击“恢复原指针”时还原启用前的指针。\n\n要保存设置，请从开始菜单或文件资源管理器重新打开本程序。","仅本次使用",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)UseTemporary();
         }catch(Exception e){
-            MessageBox.Show(this,e.Message+"\n也可以导出指针包，在 Windows 鼠标属性中选用。","未能更换指针",MessageBoxButton.OK,MessageBoxImage.Warning);
+            if(k<0)MessageBox.Show(this,e.Message,"未能恢复原指针",MessageBoxButton.OK,MessageBoxImage.Warning);
+            else MessageBox.Show(this,e.Message+"\n也可以导出指针包，在 Windows 鼠标属性中选用。","未能更换指针",MessageBoxButton.OK,MessageBoxImage.Warning);
         }
     }
     void Export(){
@@ -299,7 +338,7 @@ class Studio:Window {
                 trials[j].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});
                 if(pose!=j||scene.Cursor==null||!caption.Text.Contains(SetInfo.Caption(i,j)))throw new Exception("Hover failed");
             }
-            ShowPose(new[]{12,3,4,7,10,12,14,8,3,8,11,2,0,0}[i]);
+            ShowPose(new[]{12,3,4,7,10,12,14,8,11,8,11,2,0,0}[i]);
             Snapshot("preview-"+SetInfo.Id[i]);
         }
         for(int i=0;i<3;i++){chosen=options[i];SetLight(i);UpdateCursors();Snapshot("preview-"+chosen);}
@@ -307,6 +346,11 @@ class Studio:Window {
     [STAThread]public static int Main(string[] args){
         if(args.Length==1&&args[0]=="--restore-on-uninstall"){
             try{new Settings().Uninstall();return 0;}catch{return 1;}
+        }
+        if(args.Length==1&&args[0]=="--check-access"){
+            try{new Settings().CheckAccess();return 0;}
+            catch(Settings.AccessDenied){return 5;}
+            catch(Exception){return 1;}
         }
         bool qa=args.Contains("--preview");
         try{

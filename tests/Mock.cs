@@ -7,6 +7,12 @@ internal static class MockRegistry {
         readonly Dictionary<string,Key> map=new Dictionary<string,Key>();
         public Key CreateSubKey(string s){if(!map.ContainsKey(s))map[s]=new Key();return map[s];}
         public Key OpenSubKey(string s,bool writable=false){return map.ContainsKey(s)?map[s]:null;}
+        public bool DenyUpdates;
+        public Key OpenSubKey(string s,RegistryKeyPermissionCheck mode,System.Security.AccessControl.RegistryRights rights){
+            if(DenyUpdates||rights!=(System.Security.AccessControl.RegistryRights.QueryValues|System.Security.AccessControl.RegistryRights.SetValue))
+                throw new System.Security.SecurityException("Registry access denied");
+            return OpenSubKey(s,true);
+        }
         public void DeleteSubKey(string s,bool v){map.Remove(s);}
     }
     internal sealed class Key:IDisposable{

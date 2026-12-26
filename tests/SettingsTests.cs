@@ -14,15 +14,25 @@ using System.Threading;
 
 partial class Settings {
 
-    public void Test(){
+    public void Test(Theme theme){
         if(!test)throw new InvalidOperationException();
         try{
+            string ani=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Cursors","aero_working.ani");
             XElement snapshot;
             using(var key=Registry.CurrentUser.CreateSubKey(reg)){
                 key.SetValue("Arrow",@"%SystemRoot%\Cursors\aero_arrow.cur",RegistryValueKind.ExpandString);
                 key.SetValue("","原始方案");key.SetValue("CursorBaseSize",32);key.SetValue("Help","");key.SetValue("Person","custom-person.cur");
+                if(File.Exists(ani))key.SetValue("AppStarting",ani);
                 snapshot=Read(key);
             }
+            CheckAccess();
+            Registry.CurrentUser.DenyUpdates=true;
+            try{Change(2,48);throw new Exception("Expected access denied");}catch(AccessDenied){}
+            Studio.TestTemporary(theme,this,ani);
+            using(var key=Registry.CurrentUser.OpenSubKey(reg))
+                if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Temporary mode persisted state");
+            Registry.CurrentUser.DenyUpdates=false;
+            Console.WriteLine("Read-only session: denied persistent change and temporary handles OK");
             foreach(int z in scales)for(int k=0;k<SetInfo.Id.Length;k++){
                 Change(k,z);
                 int n;if(Current(out n)!=k||n!=z||!SizeMatches(z))throw new Exception("Test failed");
@@ -50,7 +60,7 @@ partial class Settings {
                key.SetValue("Hand","custom.cur");key.SetValue("CursorBaseSize",80);
             }
             Change(2,32);
-            var note=Path.Combine(root,"v1",SetInfo.Id[0],"keep-me.txt");File.WriteAllText(note,"my document");
+            var note=Path.Combine(Top(64),SetInfo.Id[0],"keep-me.txt");File.WriteAllText(note,"my document");
             Uninstall();
             using(var key=Registry.CurrentUser.OpenSubKey(reg)){
               if((string)key.GetValue("Hand")!="custom.cur"||(int)key.GetValue("CursorBaseSize")!=80||CanRestore||
@@ -67,6 +77,6 @@ partial class Settings {
                 if(!XNode.DeepEquals(external,Read(key)))throw new Exception("External theme damaged");
             }
             Console.WriteLine("Fault rollback, selective restore, switching to a foreign theme OK");
-        }finally{if(Directory.Exists(root)){var note=Path.Combine(root,"v1",SetInfo.Id[0],"keep-me.txt");File.Delete(note);Uninstall();}Registry.CurrentUser.DeleteSubKey(reg,false);}
+        }finally{if(Directory.Exists(root)){var note=Path.Combine(Top(64),SetInfo.Id[0],"keep-me.txt");File.Delete(note);Uninstall();}Registry.CurrentUser.DeleteSubKey(reg,false);}
     }
 }

@@ -29,8 +29,10 @@ partial class Settings {
     }
     public bool SimulateFailure;
 #endif
+#if !QA
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
     static extern bool SystemParametersInfo(uint action,uint param,IntPtr value,uint options);
+#endif
     [DllImport("user32.dll")]static extern uint GetDpiForSystem();
     static int DevicePixels(int size){
         uint dpi=96;
@@ -40,8 +42,7 @@ partial class Settings {
     void Refresh(XElement to){
 #if QA
         if(SimulateFailure){SimulateFailure=false;throw new IOException("Test refresh failure");}
-#endif
-        if(test)return;
+#else
         if(!SystemParametersInfo(0x57,0,IntPtr.Zero,2))throw new Win32Exception(Marshal.GetLastWin32Error());
         // Windows can normalize a freshly loaded scheme to the existing system
         // cursor canvas. Install a correctly sized private handle for each role.
@@ -53,6 +54,7 @@ partial class Settings {
             if(!Enumerable.Range(0,SetInfo.Id.Length).Any(k=>string.Equals(file,Target(k,i,z),StringComparison.OrdinalIgnoreCase)))continue;
             using(var h=new NativeCursor(file,n))h.Install(i);
         }
+#endif
     }
     static XElement Row(string name,object v,RegistryValueKind kind){
         var r=new XElement("value",new XAttribute("name",name));
@@ -123,10 +125,19 @@ partial class Settings {
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     static readonly int[] scales=SetInfo.Options;
-    string Top(int size){return Path.Combine(root,size==32?"v1S":size==48?"v1M":"v1");}
+    // New artwork uses a new directory. Do not overwrite a file that may be
+    // selected by Windows or edited by the user in a previous release.
+    string Top(int size,string revision="v2"){return Path.Combine(root,revision+(size==32?"S":size==48?"M":""));}
     string Target(int k,int i,int size=64){return Path.GetFullPath(Path.Combine(Top(size),SetInfo.FileName(k,Math.Min(i,15))));}
     bool Owned(string path){
-        return path!=null&&scales.Any(z=>path.StartsWith(Top(z)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase));
+        return path!=null&&scales.Any(z=>
+            path.StartsWith(Top(z)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||
+            path.StartsWith(Top(z,"v1")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase));
+    }
+    string[] CursorFiles(){
+        using(var key=Registry.CurrentUser.OpenSubKey(reg)){
+            return SetInfo.Role.Select(r=>key==null?null:key.GetValue(r) as string).ToArray();
+        }
     }
     public int Current(out int size){
         size=48;
@@ -216,7 +227,7 @@ partial class Settings {
         }
     }
     void Locked(Action action){
-        using(var mutex=new Mutex(false,"Local\\ChrysosCursorsApply")){
+        using(var mutex=new Mutex(false,ApplyMutex)){
             try{if(!mutex.WaitOne(0))throw new IOException("另一个窗口正在更换指针。");}catch(AbandonedMutexException){}
             try{action();}finally{mutex.ReleaseMutex();}
         }
@@ -224,8 +235,25 @@ partial class Settings {
     public void Change(int k,int size){
         Locked(()=>ChangeCore(k,size));
     }
+    public sealed class AccessDenied : IOException {
+        public AccessDenied(Exception inner):base("当前窗口无法写入 Windows 指针设置。",inner){}
+    }
+    RegistryKey OpenCursorKey(){
+        try{
+            // Updating existing values does not require creating subkeys or changing permissions.
+            return Registry.CurrentUser.OpenSubKey(reg,RegistryKeyPermissionCheck.ReadWriteSubTree,
+                System.Security.AccessControl.RegistryRights.QueryValues|System.Security.AccessControl.RegistryRights.SetValue);
+        }catch(System.Security.SecurityException e){throw new AccessDenied(e);}
+         catch(UnauthorizedAccessException e){throw new AccessDenied(e);}
+    }
+    public void CheckAccess(){
+        using(var key=OpenCursorKey()){
+            if(key==null)throw new IOException("找不到 Windows 指针设置。");
+            Validate(Read(key));
+        }
+    }
     void ChangeCore(int k,int size){
-        using(var key=Registry.CurrentUser.OpenSubKey(reg,true)){
+        using(var key=OpenCursorKey()){
             if(key==null)throw new IOException("未找到当前用户的指针设置。");
             var before=Read(key);
             var old=CanRestore?LoadBackup():null;

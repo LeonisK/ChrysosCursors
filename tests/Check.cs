@@ -55,7 +55,7 @@ class Check {
             }
             sheet.Save("build/check.png",ImageFormat.Png);small.Save("build/small.png",ImageFormat.Png);
             Console.WriteLine("{0} unique cursors, {1} Win32 size, rendering and hotspot checks OK",hashes.Count,count);
-            new Settings(Path.GetFullPath("build/QA-"+Guid.NewGuid().ToString("N"))).Test();
+            new Settings(Path.GetFullPath("build/QA-"+Guid.NewGuid().ToString("N"))).Test(theme);
         }
     }
 }

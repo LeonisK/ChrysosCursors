@@ -1,9 +1,9 @@
 ﻿Property|Value
 s72|l0
 Property|Property
-ProductCode|{67F7F684-A2F3-42EE-9A6B-CB7A2D21EECD}
+ProductCode|{C2E2CB86-3FE8-46C8-96ED-D7168203E3C1}
 UpgradeCode|{8901671E-5C4E-47AC-8864-A311E4A9163A}
-ProductVersion|1.0.1
+ProductVersion|1.0.3
 ProductName|逐火指针
 SecureCustomProperties|OLDERVERSION;NEWERVERSION
 Manufacturer|Chrysos Cursors
@@ -51,7 +51,7 @@ Core|Menu
 File|Component_|FileName|FileSize|Version|Language|Attributes|Sequence
 s72|s72|l255|i4|S72|S20|I2|i2
 File|File
-AppFile|Main|CHRY.EXE~!逐火指针.exe|@main.exe@|1.0.1.0||512|1
+AppFile|Main|CHRY.EXE~!逐火指针.exe|@main.exe@|1.0.3.0||512|1
 HelpFile|Help|HELP.TXT~!使用说明.txt|@help.txt@|||512|2
 DemoFile|Demo|DEMO.HTM~!悬停试用.html|@demo.html@|||512|3
 
@@ -77,8 +77,8 @@ RestoreOnRemove|18|AppFile|--restore-on-uninstall
 UpgradeCode|VersionMin|VersionMax|Language|Attributes|Remove|ActionProperty
 s38|S20|S20|S255|i4|S255|s72
 Upgrade|UpgradeCode|VersionMin|VersionMax|Language|Attributes
-{8901671E-5C4E-47AC-8864-A311E4A9163A}|0.0.0|1.0.1||256||OLDERVERSION
-{8901671E-5C4E-47AC-8864-A311E4A9163A}|1.0.1|||2||NEWERVERSION
+{8901671E-5C4E-47AC-8864-A311E4A9163A}|0.0.0|1.0.3||256||OLDERVERSION
+{8901671E-5C4E-47AC-8864-A311E4A9163A}|1.0.3|||2||NEWERVERSION
 
 Condition|Description
 s255|l255
@@ -102,7 +102,7 @@ DoneDlg|50|50|360|172|3|逐火指针 安装向导|Finish|Finish|Finish
 Dialog_|Control|Type|X|Y|Width|Height|Attributes|Property|Text|Control_Next|Help
 s72|s50|s20|i2|i2|i2|i2|I4|S50|L0|S50|L50
 Control|Dialog_|Control
-BeginDlg|Title|Text|18|12|315|32|3||{\Headline}安装逐火指针  1.0.1||
+BeginDlg|Title|Text|18|12|315|32|3||{\Headline}安装逐火指针  1.0.3||
 BeginDlg|Tag|Text|19|48|321|19|3||{\Sub}翁法罗斯  ·  黄金裔十三人及逐火同行||
 BeginDlg|Desc|Text|19|77|321|40|3||仅为当前用户安装。独立安装，与其他主题可共存。启动后可先在窗口内试用，点击应用才会更换桌面指针。||
 BeginDlg|Loc|Text|19|121|321|43|3||安装位置   [APPDIR]||

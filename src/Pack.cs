@@ -11,6 +11,10 @@ using System.Collections.Generic;
 // Build .cur files from the original transparent sheets. No network or game files required.
 static class Pack {
     static readonly Color Ink=Color.FromArgb(24,28,54), Gold=Color.FromArgb(255,216,133);
+    static readonly Color Rim=Color.FromArgb(177,191,216);
+    // Keep dark outlines readable; limit the brightest highlights only in the
+    // cursor output. Source sheets and the character picker keep their palette.
+    static readonly byte[] Tone=Enumerable.Range(0,256).Select(c=>(byte)Math.Round(c*.975-Math.Max(0,c-88)*.18)).ToArray();
     static readonly Dictionary<string,byte[]> mixed=new Dictionary<string,byte[]>();
     static byte[] Bytes(Action<BinaryWriter> body){
         using(var m=new MemoryStream())using(var w=new BinaryWriter(m)){body(w);w.Flush();return m.ToArray();}
@@ -82,9 +86,9 @@ static class Pack {
         return new Pen(c,width){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};
     }
     static void Paint(Graphics g,GraphicsPath path,Color fill){
-        using(var white=Stroke(Color.White,6.4f))using(var edge=Stroke(Ink,3.8f))
+        using(var rim=Stroke(Rim,5.7f))using(var edge=Stroke(Ink,3.8f))
         using(var brush=new SolidBrush(fill)){
-            g.DrawPath(white,path);g.DrawPath(edge,path);g.FillPath(brush,path);
+            g.DrawPath(rim,path);g.DrawPath(edge,path);g.FillPath(brush,path);
         }
     }
     static void Shape(Graphics g,Color color,params float[] vertices){
@@ -92,7 +96,7 @@ static class Pack {
     }
     // Marker geometry and hit point share one coordinate space, independent of the portrait.
     static PointF Glyph(Graphics g,int i,Color color){
-        var light=Color.FromArgb(255,(color.R+255)/2,(color.G+255)/2,(color.B+255)/2);
+        var light=Color.FromArgb((color.R+215)/2,(color.G+220)/2,(color.B+235)/2);
         using(var dark=new SolidBrush(Ink))using(var tint=new SolidBrush(color))
         using(var gold=new SolidBrush(Gold))using(var line=Stroke(Ink,3.3f)){
             switch(i){
@@ -152,7 +156,7 @@ static class Pack {
                 using(var p=new GraphicsPath()){
                     p.AddLine(11,25,11,8);p.AddBezier(11,8,11,2,19,2,19,8);
                     p.AddLines(Points(19,8,19,18,25,18,26,20,31,20,33,23,38,24,38,33,32,43,15,43,4,29));
-                    p.AddBezier(4,29,2,23,7,21,11,25);p.CloseFigure();Paint(g,p,Color.White);
+                    p.AddBezier(4,29,2,23,7,21,11,25);p.CloseFigure();Paint(g,p,light);
                 }
                 g.FillRectangle(tint,15,38,17,4);
                 g.DrawLine(line,25,19,25,25);g.DrawLine(line,32,22,32,27);
@@ -176,12 +180,12 @@ static class Pack {
             var b=new Bitmap(512,512);
             using(var g=Graphics.FromImage(b)){
                 Quality(g);
-                // Small pale keyline around the outer silhouette for dark desktops.
+                // A thin slate outline separates dark silhouettes from dark desktops.
                 using(var a=new ImageAttributes()){
-                    var matrix=new ColorMatrix{Matrix40=1,Matrix41=1,Matrix42=1};
+                    var matrix=new ColorMatrix{Matrix00=0,Matrix11=0,Matrix22=0,Matrix40=Rim.R/255f,Matrix41=Rim.G/255f,Matrix42=Rim.B/255f,Matrix33=.52f};
                     a.SetColorMatrix(matrix);
                     for(int t=0;t<8;t++){
-                        int dx=(int)Math.Round(5*Math.Cos(t*Math.PI/4)),dy=(int)Math.Round(5*Math.Sin(t*Math.PI/4));
+                        int dx=(int)Math.Round(3*Math.Cos(t*Math.PI/4)),dy=(int)Math.Round(3*Math.Sin(t*Math.PI/4));
                         g.DrawImage(subject,new Rectangle(dx,dy,512,512),0,0,512,512,GraphicsUnit.Pixel,a);
                     }
                 }
@@ -194,6 +198,7 @@ static class Pack {
     }
     static byte[] Dib(Bitmap b){
         int n=b.Width,stride=((n+31)/32)*4;byte[] p=Pixels(b);
+        for(int j=0;j<p.Length;j+=4){p[j]=Tone[p[j]];p[j+1]=Tone[p[j+1]];p[j+2]=Tone[p[j+2]];}
         return Bytes(w=>{
             w.Write(40);w.Write(n);w.Write(n*2);w.Write((short)1);w.Write((short)32);
             w.Write(0);w.Write(n*(n*4+stride));w.Write(new byte[16]);

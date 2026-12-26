@@ -15,6 +15,8 @@ using Microsoft.Win32.SafeHandles;
 sealed class NativeCursor : SafeHandleZeroOrMinusOneIsInvalid {
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
     static extern IntPtr LoadImage(IntPtr h,string path,int type,int cx,int cy,uint flags);
+    [DllImport("user32.dll",SetLastError=true)] static extern IntPtr CopyImage(IntPtr image,uint type,int width,int height,uint flags);
+    [DllImport("gdi32.dll",SetLastError=true)] static extern int GetBitmapBits(IntPtr h,int bytes,byte[] content);
     [DllImport("user32.dll")] static extern bool DestroyCursor(IntPtr h);
     [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr h,out IconInfo ii);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]
@@ -47,14 +49,135 @@ sealed class NativeCursor : SafeHandleZeroOrMinusOneIsInvalid {
         SetHandle(LoadImage(IntPtr.Zero,path,2,size,size,16));
         if(IsInvalid)throw new Win32Exception(Marshal.GetLastWin32Error(),Path.GetFileName(path)+" "+size+" error "+Marshal.GetLastWin32Error());
     }
+    // CopyImage flattens an ANI to its first frame. Retain the verified RIFF
+    // bytes so the original animation also survives retries and file changes.
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern IntPtr CreateIconFromResourceEx(byte[] data,uint length,bool icon,uint version,int width,int height,uint flags);
+    readonly byte[] animation;
+    readonly int animationSize;
+    NativeCursor(byte[] data,int size):base(true){
+        animation=data;animationSize=size;
+        SetHandle(CreateIconFromResourceEx(data,(uint)data.Length,false,0x30000,size,size,0));
+        if(IsInvalid)throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+    NativeCursor Duplicate(){
+        return animation==null?new NativeCursor(handle):new NativeCursor(animation,animationSize);
+    }
+    // LoadCursor returns a shared object. Ordinary static cursors need a private copy.
+    NativeCursor(IntPtr source):base(true){
+        if(source==IntPtr.Zero)throw new IOException("无法读取当前指针，未应用临时方案。");
+        SetHandle(CopyImage(source,2,0,0,0));
+        if(IsInvalid)throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+    static IntPtr Live(int role){
+#if QA
+        if(TestDesktop[role]!=null)return TestDesktop[role].DangerousGetHandle();
+#endif
+        return LoadCursor(IntPtr.Zero,(IntPtr)systemRoles[role]);
+    }
+    public static NativeCursor Capture(int role,string path=null){
+        IntPtr live=Live(role);
+        if(!string.IsNullOrEmpty(path)&&path.EndsWith(".ani",StringComparison.OrdinalIgnoreCase)){
+            if(path.Length<4||path[1]!=':'||!Path.IsPathRooted(path)||new FileInfo(path).Length>64*1024*1024)
+                throw new IOException("无法备份原方案的动画文件，已取消临时使用。");
+            var raw=File.ReadAllBytes(path);
+            if(raw.Length<12||BitConverter.ToUInt32(raw,0)!=0x46464952||BitConverter.ToUInt32(raw,8)!=0x4E4F4341||
+                BitConverter.ToUInt32(raw,4)>raw.Length-8)
+                throw new InvalidDataException("原指针动画文件不完整，已取消临时使用。");
+            int pixels;
+            var current=Appearance(live,out pixels);
+            var candidate=new NativeCursor(raw,pixels);
+            try{
+                if(current.SequenceEqual(candidate.ImageBytes())&&Frame(live,1).SequenceEqual(Frame(candidate.handle,1)))
+                    return candidate;
+            }catch{candidate.Dispose();throw;}
+            candidate.Dispose();
+            // Another program may have temporarily replaced this role since
+            // the registered file was written. Never swap in a stale animation.
+            if(!Frame(live,0).SequenceEqual(Frame(live,1)))
+                throw new IOException("原方案的动画和桌面指针不一致，已取消临时使用。");
+        }
+        return new NativeCursor(live);
+    }
+    static byte[] Frame(IntPtr cursor,int index){
+        const int side=64;
+        using(var b=new System.Drawing.Bitmap(side,side,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+            using(var g=System.Drawing.Graphics.FromImage(b)){
+                g.Clear(System.Drawing.Color.DarkSlateGray);
+                IntPtr dc=g.GetHdc();
+                try{
+                    if(!DrawIconEx(dc,0,0,cursor,side,side,index,IntPtr.Zero,3))
+                        throw new IOException("无法读取指针动画。");
+                }finally{g.ReleaseHdc(dc);}
+            }
+            var data=b.LockBits(new System.Drawing.Rectangle(0,0,side,side),System.Drawing.Imaging.ImageLockMode.ReadOnly,b.PixelFormat);
+            try{
+                var result=new byte[side*side*4];
+                Marshal.Copy(data.Scan0,result,0,result.Length);return result;
+            }finally{b.UnlockBits(data);}
+        }
+    }
+
+    // Compare the live image and hotspot, since Windows may reuse a shared handle
+    // even after another program has installed a different scheme.
+    static byte[] Appearance(IntPtr h){int width;return Appearance(h,out width);}
+    static byte[] Appearance(IntPtr h,out int width){
+        IconInfo info;
+        if(h==IntPtr.Zero||!GetIconInfo(h,out info))throw new IOException("无法读取系统指针外观。");
+        try{
+            using(var ms=new MemoryStream())using(var w=new BinaryWriter(ms)){
+                w.Write(info.x);w.Write(info.y);
+                IntPtr bitmap=info.color!=IntPtr.Zero?info.color:info.mask;
+                BitmapInfo b;
+                if(GetBitmapInfo(bitmap,Marshal.SizeOf(typeof(BitmapInfo)),out b)<=0)
+                    throw new IOException("无法读取指针尺寸。");
+                width=b.width;
+                w.Write(b.width);w.Write(b.height);w.Write(b.bitsPerPixel);
+                var pixels=new byte[checked(b.stride*b.height)];
+                if(GetBitmapBits(bitmap,pixels.Length,pixels)!=pixels.Length)
+                    throw new IOException("无法读取指针像素。");
+                w.Write(pixels);return ms.ToArray();
+            }
+        }finally{
+            if(info.color!=IntPtr.Zero)DeleteObject(info.color);
+            if(info.mask!=IntPtr.Zero)DeleteObject(info.mask);
+        }
+    }
+    public byte[] ImageBytes(){return Appearance(handle);}
+    public static byte[] LiveBytes(int role){return Appearance(Live(role));}
+#if QA
+    // Test builds never link to SetSystemCursor. Install into an isolated array.
+    internal static readonly NativeCursor[] TestDesktop=new NativeCursor[SetInfo.Role.Length];
+    internal static int FailInstall=-1;
+    public static byte[] TestFrame(int role,int frame){return Frame(Live(role),frame);}
+    internal static void ClearTestDesktop(){
+        for(int i=0;i<TestDesktop.Length;i++){
+            if(TestDesktop[i]!=null)TestDesktop[i].Dispose();
+            TestDesktop[i]=null;
+        }
+    }
+#else
     [DllImport("user32.dll",SetLastError=true)]
     static extern bool SetSystemCursor(IntPtr cursor,uint id);
+#endif
     static readonly uint[] systemRoles={32512,32651,32650,32514,32515,32513,32631,32648,32646,32644,32643,32649,32645,32642,32516,32671};
+    // Keep the snapshot intact until the OS has accepted a new private copy.
+    public void InstallCopy(int role){
+        using(var copy=Duplicate())copy.Install(role);
+    }
     public void Install(int role){
+#if QA
+        if(FailInstall==role){FailInstall=-1;throw new Win32Exception(5);}
+        var copy=Duplicate();
+        if(TestDesktop[role]!=null)TestDesktop[role].Dispose();
+        TestDesktop[role]=copy;
+        Dispose();
+#else
         // LoadImage without LR_SHARED gives us a private cursor. On success
         // SetSystemCursor takes ownership, so the safe handle must not free it.
         if(!SetSystemCursor(handle,systemRoles[role]))throw new Win32Exception(Marshal.GetLastWin32Error());
         SetHandleAsInvalid();
+#endif
     }
     protected override bool ReleaseHandle(){return DestroyCursor(handle);}
 #if QA

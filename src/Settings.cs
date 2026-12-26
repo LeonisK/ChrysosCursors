@@ -127,8 +127,8 @@ partial class Settings {
     static readonly int[] scales=SetInfo.Options;
     // New artwork uses a new directory. Do not overwrite a file that may be
     // selected by Windows or edited by the user in a previous release.
-    const string Revision="v3";
-    static readonly string[] OlderRevisions={"v2","v1"};
+    const string Revision="v4";
+    static readonly string[] OlderRevisions={"v3","v2","v1"};
     string Top(int size,string revision=Revision){return Path.Combine(root,revision+(size==32?"S":size==48?"M":""));}
     string Target(int k,int i,int size=64,string revision=Revision){
         return Path.GetFullPath(Path.Combine(Top(size,revision),SetInfo.FileName(k,Math.Min(i,15))));

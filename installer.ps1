@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $work=Join-Path $PSScriptRoot ('build\msi-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
 New-Item -ItemType Directory -Path $work | Out-Null
-$pkg='dist\ChrysosCursors-1.0.4.msi'
+$pkg='dist\ChrysosCursors-1.0.5.msi'
 Copy-Item -LiteralPath 'release\逐火指针.exe' -Destination "$work\main.exe"
 Copy-Item -LiteralPath 'release\使用说明.txt' -Destination "$work\help.txt"
 Copy-Item -LiteralPath 'release\悬停试用.html' -Destination "$work\demo.html"

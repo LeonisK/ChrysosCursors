@@ -172,24 +172,50 @@ static partial class Pack {
             }
         }
     }
-    // The picker and all six native sizes sample the original sheet once. Keep
-    // the same colors and transparency, including anti-aliased hair and ribbons.
+    // One resample at the destination size, preserving the original edge alpha.
     static Bitmap Portrait(Bitmap sheet,Rectangle cell,int side){
         return Fit(sheet,cell,side,new RectangleF(1,1,side-2,side-2));
     }
     static Rectangle PortraitSlot(int role,int n){
-        bool text=role==5;
-        double scale=n/512.0;
-        int side=(int)Math.Round((text?397:405)*scale)+2;
-        return new Rectangle((int)Math.Round((text?108:93)*scale)-1,
-            (int)Math.Round((text?92:94)*scale)-1,side,side);
+        // Enlarge within the original native canvas, anchored toward the bottom
+        // right so the upper left remains clear for the pointer symbol.
+        int original=role==5?397:405;
+        int side=Math.Min(n,(int)Math.Round(original*1.15*n/512.0)+2);
+        return new Rectangle(n-side,n-side,side,side);
+    }
+    static double Smooth(double low,double high,double value){
+        double f=Math.Max(0,Math.Min(1,(value-low)/(high-low)));
+        return f*f*(3-2*f);
+    }
+    static byte Channel(double value){
+        return (byte)Math.Max(0,Math.Min(255,(int)(value+.5)));
+    }
+    static void ShadePortrait(byte[] p){
+        // Work in displayed luma instead of clipping individual color channels.
+        // Keep midtones open, deepen dark linework, roll near-white toward 85%.
+        for(int i=0;i<p.Length;i+=4){
+            if(p[i+3]==0)continue;
+            double y=.0722*p[i]+.7152*p[i+1]+.2126*p[i+2];
+            double gain=.72+.19*Smooth(22,148,y)-.06*Smooth(150,220,y);
+            double luma=y*gain,chroma=gain*1.16;
+            // Already saturated colors need less separation to stay in gamut.
+            double low=Math.Min(p[i],Math.Min(p[i+1],p[i+2]));
+            if(y>low)chroma=Math.Min(chroma,luma/(y-low));
+            for(int c=i;c<i+3;c++)p[c]=Channel(luma+(p[c]-y)*chroma);
+        }
     }
     static Bitmap Symbol(int k,int i,out PointF hotspot){
         var marker=new Bitmap(512,512,PixelFormat.Format32bppArgb);
         using(var g=Graphics.FromImage(marker)){
             Quality(g);
+            // Shrink around the arrow tip. Map the hit point with the same
+            // transform, including centered symbols and the text insertion bar.
+            const float scale=.70f,pivot=3f;
             g.ScaleTransform(5.12f,5.12f);
-            hotspot=Glyph(g,i,ColorTranslator.FromHtml("#"+SetInfo.Accent[k]));
+            g.TranslateTransform(pivot*(1-scale),pivot*(1-scale));
+            g.ScaleTransform(scale,scale);
+            var hit=Glyph(g,i,ColorTranslator.FromHtml("#"+SetInfo.Accent[k]));
+            hotspot=new PointF(pivot+(hit.X-pivot)*scale,pivot+(hit.Y-pivot)*scale);
         }
         return marker;
     }
@@ -200,6 +226,7 @@ static partial class Pack {
             // DIB stores straight BGRA. Avoid a second GDI+ conversion through
             // premultiplied alpha, which changes fine semi-transparent edges.
             var portrait=Pixels(face);
+            ShadePortrait(portrait);
             var pixels=Pixels(arrow);
             for(int y=0;y<face.Height;y++)for(int x=0;x<face.Width;x++){
                 int u=x+slot.X,v=y+slot.Y;

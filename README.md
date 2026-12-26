@@ -2,7 +2,7 @@
 
 《崩坏：星穹铁道》翁法罗斯主题的 Windows 鼠标指针工具。13 位黄金裔各有 16 个静态表情，共 208 个独立动作。默认的「逐火同行」把 13 位角色放进同一套方案，输入文字时那刻夏批论文，移动时赛飞儿背着钱袋跑，忙碌时蝴蝶停在遐蝶鼻尖。
 
-[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.4/ChrysosCursors-1.0.4.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.4/ChrysosCursors-1.0.4-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
+[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.5/ChrysosCursors-1.0.5.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.5/ChrysosCursors-1.0.5-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
 
 ![逐火同行桌面版，右侧是翁法罗斯双环星带和麦田](docs/preview.png)
 
@@ -15,7 +15,7 @@
 
 **从旧版升级**
 
-安装更新会保留当前桌面方案和备份。新版将指针人物与顶部角色头像按相同方式绘制，保留原色和透明边缘。若已有旧版指针在用，打开新版后点击一次「应用到桌面」即可切换到新配色。
+安装更新会保留当前桌面方案和备份。相较于 v1.0.4，人物放大约 15%，箭头缩小 30%。指针保留原有透明边缘，高光降低约 15%，加深了暗部线条，顶部角色栏保持原样。若已有旧版指针在用，打开新版后点击一次「应用到桌面」即可使用新的比例和配色。
 
 **临时使用**
 
@@ -35,7 +35,7 @@
 
 在 Windows PowerShell 中运行 `.\build.ps1`。脚本使用 .NET Framework 自带 C# 编译器、MakeCab 和 Windows Installer，从 art 下的透明底原画生成指针、应用及离线页。输出到 release 和 dist，同版本构建会覆盖已有产物。
 
-构建会调用 Win32 加载并绘制全部 224 个文件，检查热点、六档分辨率及混搭映射，在图标区域外逐像素核对 1,248 张角色图与同尺寸头像的颜色和透明度，用模拟注册表验证切换、备份、回滚和卸载，并渲染全部方案。测试版将桌面写入替换为内存中的指针副本，验证点击恢复、关闭窗口、失败重试和保留其他软件的修改。可另用装有 Playwright 和 Edge 的 Node.js 环境运行 `node tests/browser.cjs` 检查离线页。
+构建会调用 Win32 加载并绘制全部 224 个文件，检查热点、六档分辨率及混搭映射，核对 1,248 张角色图的人物比例、透明度、高光和边缘，并检查符号对人物的遮挡范围，用模拟注册表验证切换、备份、回滚和卸载，并渲染全部方案。测试版将桌面写入替换为内存中的指针副本，验证点击恢复、关闭窗口、失败重试和保留其他软件的修改。可另用装有 Playwright 和 Edge 的 Node.js 环境运行 `node tests/browser.cjs` 检查离线页。
 
 [美术分镜与提示词](art/PROMPTS.md) · [使用说明](src/使用说明.txt)
 

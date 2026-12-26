@@ -1,0 +1,72 @@
+﻿using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+#if QA
+using Registry = MockRegistry;
+using RegistryKey = MockRegistry.Key;
+#endif
+using System.Xml.Linq;
+using System.Threading;
+
+partial class Settings {
+
+    public void Test(){
+        if(!test)throw new InvalidOperationException();
+        try{
+            XElement snapshot;
+            using(var key=Registry.CurrentUser.CreateSubKey(reg)){
+                key.SetValue("Arrow",@"%SystemRoot%\Cursors\aero_arrow.cur",RegistryValueKind.ExpandString);
+                key.SetValue("","原始方案");key.SetValue("CursorBaseSize",32);key.SetValue("Help","");key.SetValue("Person","custom-person.cur");
+                snapshot=Read(key);
+            }
+            foreach(int z in scales)for(int k=0;k<SetInfo.Id.Length;k++){
+                Change(k,z);
+                int n;if(Current(out n)!=k||n!=z||!SizeMatches(z))throw new Exception("Test failed");
+                if(z==64){
+                    var saved=LoadBackup();
+                    if(!RepairSize(k,z,32)||RepairSize(k,z,256)||RepairSize(k,z,0)||
+                       RepairSize((k+1)%SetInfo.Id.Length,z,32)||!XNode.DeepEquals(saved,LoadBackup()))
+                        throw new Exception("Size recovery failed");
+                    using(var changed=Registry.CurrentUser.OpenSubKey(reg,true)){
+                        changed.SetValue("CursorBaseSize",32);
+                        if(RepairSize(k,z,32))throw new Exception("External size override");
+                        changed.SetValue("CursorBaseSize",z);
+                    }
+                }
+                using(var key=Registry.CurrentUser.OpenSubKey(reg))
+                  for(int i=0;i<16;i++)if((string)key.GetValue(SetInfo.Role[i])!=Target(k,i,z))throw new Exception(SetInfo.Role[i]);
+            }
+            Change(-1,0);
+            using(var key=Registry.CurrentUser.OpenSubKey(reg))if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Restore failed");
+            SimulateFailure=true;
+            try{Change(0,64);throw new Exception("Failure not injected");}catch(IOException){}
+            using(var key=Registry.CurrentUser.OpenSubKey(reg))if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Rollback failed");
+            Change(0,64);
+            using(var key=Registry.CurrentUser.OpenSubKey(reg,true)){
+               key.SetValue("Hand","custom.cur");key.SetValue("CursorBaseSize",80);
+            }
+            Change(2,32);
+            var note=Path.Combine(root,"v1",SetInfo.Id[0],"keep-me.txt");File.WriteAllText(note,"my document");
+            Uninstall();
+            using(var key=Registry.CurrentUser.OpenSubKey(reg)){
+              if((string)key.GetValue("Hand")!="custom.cur"||(int)key.GetValue("CursorBaseSize")!=80||CanRestore||
+                 !Same(Field(snapshot,"Arrow"),Field(Read(key),"Arrow"))||!File.Exists(note)||File.Exists(Target(0,0)))throw new Exception("Selective restore failed");
+            }
+            Change(SetInfo.Team,48);
+            using(var key=Registry.CurrentUser.OpenSubKey(reg,true)){
+                foreach(var role in SetInfo.Role)key.SetValue(role,"alternate/"+role+".cur");
+                key.SetValue("","Other theme");
+                key.SetValue("CursorBaseSize",64);
+                var external=Read(key);
+                int dummy;if(Current(out dummy)>=0||RepairSize(SetInfo.Team,48,32))throw new Exception("External theme taken over");
+                Uninstall();
+                if(!XNode.DeepEquals(external,Read(key)))throw new Exception("External theme damaged");
+            }
+            Console.WriteLine("Fault rollback, selective restore, switching to a foreign theme OK");
+        }finally{if(Directory.Exists(root)){var note=Path.Combine(root,"v1",SetInfo.Id[0],"keep-me.txt");File.Delete(note);Uninstall();}Registry.CurrentUser.DeleteSubKey(reg,false);}
+    }
+}

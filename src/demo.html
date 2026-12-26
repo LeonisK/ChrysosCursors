@@ -1,0 +1,148 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>逐火指针 · 黄金裔离线试用</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f7d797;--muted:#afbfdb;--panel:#1b2741;--line:#394a68;--ink:#10172b}
+body{margin:0;color:#faf5ea;background:linear-gradient(140deg,#172441,#0c1223 85%) fixed;font:15px/1.5 "Microsoft YaHei UI","PingFang SC",sans-serif}
+main{width:min(1140px,95%);margin:auto;padding:18px 0}
+h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:1px}h1 span{color:var(--gold);font-size:30px;margin-right:10px}
+header,section,.title,.controls,.pick,.sizes{display:flex;align-items:center;gap:12px}header{margin-bottom:18px}
+header small{border-left:1px solid var(--line);color:var(--gold);padding-left:17px;font-size:14px}
+button,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 16px}
+button{cursor:pointer;transition:background .12s}
+button[aria-pressed=true],button:hover,button:focus-visible{background:#353b50;color:var(--gold);border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#sys{margin-left:auto;font-size:14px}
+nav{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;background:#0e172b80;border:1px solid var(--line);border-radius:14px;padding:5px}
+nav button{display:grid;justify-items:center;align-items:center;gap:4px;font-size:13px;padding:9px 0;border-color:transparent;background:transparent;font-weight:bold}
+nav img{width:min(52px,98%);aspect-ratio:1;object-fit:contain}
+.group{display:flex;width:100%;justify-content:center;align-items:center;height:52px}
+.group img{width:48%;margin:0 -9%}.group img:last-child{position:relative;top:7px;right:31%}.group img:first-child{margin-left:20%}
+section{align-items:stretch;gap:22px;margin:20px 0}
+article{flex:1.6;min-width:0}.title{justify-content:space-between;margin:0 0 12px}
+h2{font-size:19px}h2:before{content:"✦";color:var(--gold);margin-right:8px}
+small,footer,p{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cell{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:111px;user-select:none;font-size:14px}
+.cell img{width:75px;pointer-events:none}
+aside{flex:1;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#17243d;min-width:0}
+#view{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.39;background:#0c1230;display:grid;place-items:end center;padding-bottom:2%;--scene:url("/*SKY*/")}
+#view:before,#view:after{content:"";position:absolute;inset:0;z-index:-1;background:var(--scene) center/100% 100%}
+#view:before{mask-image:linear-gradient(transparent 46%,white 64%)}
+#view:after{inset:9.3% -2% auto;height:94%;transform-origin:50% 25%;transform:rotate(-16deg);mask-image:linear-gradient(transparent,white 9% 40.5%,transparent 54%),linear-gradient(90deg,transparent 5%,white 10.5% 89.5%,transparent 95%);mask-composite:intersect}
+#view img{max-width:39%;pointer-events:none}
+output{display:block;text-align:center;color:var(--gold);font-size:17px;font-weight:bold;padding:13px 0}
+.controls{justify-content:space-between;padding:0 18px 14px}
+.sizes{gap:6px}.sizes button{padding:4px 19px;font-size:14px}
+.pick{margin:0 18px 12px}
+input{font-size:14px;width:70%;flex:1;min-width:0;background:#101830;user-select:text}
+a{color:var(--gold);text-underline-offset:4px}
+#drag{position:relative;display:flex;overflow:hidden;align-items:center;justify-content:center;background:#111a30;margin:0 18px 15px;border:1px dashed #566889;border-radius:10px;height:85px;touch-action:none;user-select:none}
+#drag img{width:58px;height:58px;left:6%;top:14%;position:absolute;pointer-events:none}
+#drag p{margin-left:42px;pointer-events:none}
+footer{text-align:center;margin:8px auto 0;line-height:1.8}
+@media(max-width:1020px){nav{grid-template-columns:repeat(7,1fr)}nav img{width:42px}.group{height:42px}.group img{width:32px;margin:0 -7px}.group img:last-child{right:18px}nav button{padding:4px 0}section{gap:12px}article{flex:1.35}.cell img{width:65px}.grid{gap:6px}.title small{display:none}.sizes button{padding:5px 13px}.pick{gap:5px;font-size:13px}#drag img{left:2%;width:46px}.controls{gap:4px;font-size:13px}}
+@media(max-width:760px){section{flex-direction:column}header small{display:none}h1{font-size:22px}#sys{font-size:12px;padding:7px 10px}nav{grid-template-columns:repeat(5,1fr)}.cell{min-height:86px;font-size:12px}.cell img{width:54px}#view{width:100%}nav button{font-size:11px}section{margin-top:12px}.title{margin-bottom:8px}h2{font-size:16px}}
+@media(max-width:390px){nav{grid-template-columns:repeat(4,1fr)}.grid{gap:4px}.cell{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span>✦</span>逐火指针</h1><small>黄金裔　/　离线试用</small><button id="sys" aria-pressed="false">对比系统指针</button></header>
+<nav aria-label="角色与方案"></nav>
+<section>
+<article>
+<div class="title"><h2></h2><small>悬停或轻触格子，查看角色动作</small></div>
+<div class="grid"></div>
+</article>
+<aside>
+<div id="view"><img alt=""></div>
+<output aria-live="polite"></output>
+<div class="controls">指针大小<div class="sizes" aria-label="指针大小"><button>小</button><button>中</button><button>大</button></div></div>
+<div class="pick"><input id="test" aria-label="文字输入" placeholder="输入几个字试试" autocomplete="off"><a href="#test">试试链接</a></div>
+<div id="drag"><img alt=""><p>按住并拖动角色</p></div>
+</aside>
+</section>
+<footer>这里的选择只在本页生效。要更换桌面指针，请打开「逐火指针.exe」，选好方案后点击「应用到桌面」。</footer>
+</main>
+<script>
+'use strict';
+const {cast,names,roles,lineup,sizes}=/*PACK*/;
+const $=selector=>document.querySelector(selector);
+const native='default help progress wait crosshair text default not-allowed move ew-resize nesw-resize pointer ns-resize nwse-resize default default'.split(' ');
+const team=cast.length,sys=$('#sys'),drag=$('#drag'),spot=$('#view'),large=$('#view img'),sizeButtons=[...document.querySelectorAll('.sizes button')];
+let hero=team,size=1,pose=0,system=false;
+const owner=i=>hero===team?lineup[i]:hero, asset=i=>cast[owner(i)].poses[i];
+const tabs=names.map((name,k)=>{
+  const b=document.createElement('button');
+  const icon=n=>'<img alt="" src="'+cast[n].face+'">';
+  b.innerHTML=(k===team?'<div class="group">'+[1,2,0].map(icon).join('')+'</div>':icon(k))+'<span>'+name+'</span>';
+  b.onclick=()=>{hero=k;system=false;render()};$('nav').append(b);return b;
+});
+const cells=roles.map((label,i)=>{
+  const b=document.createElement('button');b.className='cell';b.dataset.role=i;
+  b.innerHTML='<img alt=""><span>'+label+'</span>';
+  b.onpointerenter=b.onfocus=b.onclick=()=>show(i);
+  $('.grid').append(b);return b;
+});
+function show(i){
+  pose=i;large.src=asset(i).png;large.style.width=[96,126,154][size]+'px';
+  spot.style.cursor=cells[i].style.cursor;
+  cells.forEach((c,j)=>c.setAttribute('aria-pressed',i===j));
+  $('output').textContent=(system?'系统指针':names[owner(i)]+' · '+asset(i).title)+'　/　'+roles[i];
+}
+function cursor(i,im){
+  if(system)return native[i];
+  const item=asset(i);
+  if(!item.urls)item.urls=[];
+  if(!item.urls[size]){
+    const c=document.createElement('canvas');c.width=c.height=sizes[size];
+    const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,c.width,c.height);
+    item.urls[size]='url("'+c.toDataURL()+'") '+item.spots[size].join(' ')+', '+native[i];
+  }
+  return item.urls[size];
+}
+function render(){
+  $('h2').textContent=names[hero]+'　/　指针状态';
+  tabs.forEach((b,k)=>b.setAttribute('aria-pressed',k===hero));
+  sizeButtons.forEach((b,k)=>b.setAttribute('aria-pressed',k===size&&!system));
+  sys.setAttribute('aria-pressed',system);sys.textContent=system?'返回角色指针':'对比系统指针';
+  cells.forEach((cell,i)=>{
+    const im=cell.querySelector('img');
+    function update(){
+      if(!im.naturalWidth)return;
+      cell.style.cursor=cursor(i,im);
+      if(pose===i)spot.style.cursor=cell.style.cursor;
+      if(i===0)document.body.style.cursor=cell.style.cursor;
+      if(i===5)$('#test').style.cursor=cell.style.cursor;
+      if(i===11)$('a').style.cursor=cell.style.cursor;
+      if(i===8)drag.style.cursor=cell.style.cursor;
+    }
+    im.onload=update;im.src=asset(i).png;
+    if(im.complete)update();
+  });
+  drag.querySelector('img').src=cast[owner(8)].face;
+  show(pose);
+}
+sizeButtons.forEach((b,i)=>b.onclick=()=>{size=i;system=false;render()});
+sys.onclick=()=>{system=!system;render()};
+$('#test').onpointerenter=$('#test').onfocus=()=>show(5);
+$('a').onpointerenter=()=>show(11);
+$('a').onclick=e=>{e.preventDefault();$('#test').focus()};
+drag.onpointerenter=()=>show(8);
+function move(e){
+  const b=drag.getBoundingClientRect(),m=drag.querySelector('img');
+  m.style.left=Math.max(0,Math.min(drag.clientWidth-m.width,e.clientX-b.left-m.width/2))+'px';
+  m.style.top=Math.max(0,Math.min(drag.clientHeight-m.height,e.clientY-b.top-m.height/2))+'px';
+}
+drag.onpointerdown=e=>{drag.setPointerCapture(e.pointerId);move(e)};
+drag.onpointermove=e=>{if(drag.hasPointerCapture(e.pointerId))move(e)};
+render();
+</script>
+</body>
+</html>

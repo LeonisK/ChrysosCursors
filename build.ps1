@@ -11,7 +11,7 @@ if(!$ReusePack){
     .\build\Pack.exe
     if($LASTEXITCODE){throw 'Pack error'}
 }
-& "$net\csc.exe" @refs /define:QA /out:build\Check.exe /main:Check @shared src\App.cs tests\SessionTests.cs tests\Mock.cs tests\SettingsTests.cs tests\Check.cs
+& "$net\csc.exe" @refs /define:QA /out:build\Check.exe /main:Check @shared src\App.cs src\Pack.cs tests\ColorTests.cs tests\SessionTests.cs tests\Mock.cs tests\SettingsTests.cs tests\Check.cs
 if($LASTEXITCODE){throw 'Test compiler error'}
 .\build\Check.exe
 if($LASTEXITCODE){throw 'Native tests failed'}
@@ -32,7 +32,7 @@ if($LASTEXITCODE){throw 'Web compiler error'}
 if($LASTEXITCODE){throw 'Web builder error'}
 Copy-Item -LiteralPath 'src\使用说明.txt' -Destination release -Force
 & .\installer.ps1
-$base='dist\ChrysosCursors-1.0.3'
+$base='dist\ChrysosCursors-1.0.4'
 Compress-Archive -LiteralPath 'release\逐火指针.exe','release\悬停试用.html','release\使用说明.txt' -DestinationPath "$base-portable.zip" -Force
 Compress-Archive -LiteralPath "$base.msi",'release\使用说明.txt' -DestinationPath "$base-share.zip" -Force
 @("$base.msi","$base-portable.zip","$base-share.zip") | ForEach-Object {

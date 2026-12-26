@@ -17,8 +17,8 @@ using Brush=System.Windows.Media.Brush;
 [assembly:System.Reflection.AssemblyTitle("逐火指针")]
 [assembly:System.Reflection.AssemblyDescription("翁法罗斯 · 黄金裔桌面指针")]
 [assembly:System.Reflection.AssemblyProduct("逐火指针")]
-[assembly:System.Reflection.AssemblyVersion("1.0.3.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.3.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.4.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.4.0")]
 
 partial class Studio:Window {
     const int W=1140,H=794;
@@ -78,7 +78,7 @@ partial class Studio:Window {
 
     public Studio(Theme data,Settings environment=null){
         settings=environment??new Settings();
-        theme=data;Title="逐火指针  ·  黄金裔   v1.0.3";Background=ink;
+        theme=data;Title="逐火指针  ·  黄金裔   v1.0.4";Background=ink;
         FontFamily=new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
@@ -90,6 +90,10 @@ partial class Studio:Window {
         page.Background=new LinearGradientBrush(Color.FromRgb(22,34,62),Color.FromRgb(12,18,35),65);
         live=settings.Current(out liveSize);
         if(live>=0){hero=live;chosen=liveSize;}
+        else if(settings.CanRestore){
+            int priorSize;int prior=settings.EarlierSelection(out priorSize);
+            if(prior>=0){hero=prior;chosen=priorSize;}
+        }
         Header();Characters();Board();Side();SelectHero(hero);SetLight(0);
         SourceInitialized+=(s,e)=>{
             var source=PresentationSource.FromVisual(this);
@@ -338,7 +342,7 @@ partial class Studio:Window {
                 trials[j].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});
                 if(pose!=j||scene.Cursor==null||!caption.Text.Contains(SetInfo.Caption(i,j)))throw new Exception("Hover failed");
             }
-            ShowPose(new[]{12,3,4,7,10,12,14,8,11,8,11,2,0,0}[i]);
+            ShowPose(new[]{0,3,4,7,10,12,14,8,11,8,11,2,0,0}[i]);
             Snapshot("preview-"+SetInfo.Id[i]);
         }
         for(int i=0;i<3;i++){chosen=options[i];SetLight(i);UpdateCursors();Snapshot("preview-"+chosen);}

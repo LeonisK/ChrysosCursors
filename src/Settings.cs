@@ -127,28 +127,38 @@ partial class Settings {
     static readonly int[] scales=SetInfo.Options;
     // New artwork uses a new directory. Do not overwrite a file that may be
     // selected by Windows or edited by the user in a previous release.
-    string Top(int size,string revision="v2"){return Path.Combine(root,revision+(size==32?"S":size==48?"M":""));}
-    string Target(int k,int i,int size=64){return Path.GetFullPath(Path.Combine(Top(size),SetInfo.FileName(k,Math.Min(i,15))));}
+    const string Revision="v3";
+    static readonly string[] OlderRevisions={"v2","v1"};
+    string Top(int size,string revision=Revision){return Path.Combine(root,revision+(size==32?"S":size==48?"M":""));}
+    string Target(int k,int i,int size=64,string revision=Revision){
+        return Path.GetFullPath(Path.Combine(Top(size,revision),SetInfo.FileName(k,Math.Min(i,15))));
+    }
     bool Owned(string path){
-        return path!=null&&scales.Any(z=>
-            path.StartsWith(Top(z)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||
-            path.StartsWith(Top(z,"v1")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase));
+        return path!=null&&scales.Any(z=>OlderRevisions.Concat(new[]{Revision}).Any(r=>
+            path.StartsWith(Top(z,r)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)));
     }
     string[] CursorFiles(){
         using(var key=Registry.CurrentUser.OpenSubKey(reg)){
             return SetInfo.Role.Select(r=>key==null?null:key.GetValue(r) as string).ToArray();
         }
     }
-    public int Current(out int size){
+    int Match(string[] files,string revision,out int size){
         size=48;
-        using(var key=Registry.CurrentUser.OpenSubKey(reg)){
-            if(key==null)return -1;
-            foreach(int z in scales)for(int k=0;k<SetInfo.Id.Length;k++){
-                if(!SetInfo.Role.Select((name,i)=>string.Equals(key.GetValue(name) as string,Target(k,i,z),StringComparison.OrdinalIgnoreCase)).All(v=>v))continue;
-                size=z;return k;
-            }
+        foreach(int z in scales)for(int k=0;k<SetInfo.Id.Length;k++){
+            if(!files.Select((file,i)=>string.Equals(file,Target(k,i,z,revision),StringComparison.OrdinalIgnoreCase)).All(v=>v))continue;
+            size=z;return k;
         }
         return -1;
+    }
+    public int Current(out int size){return Match(CursorFiles(),Revision,out size);}
+    // Preselect an older pack for preview only. Upgrading never changes the desktop.
+    public int EarlierSelection(out int size){
+        var files=CursorFiles();
+        foreach(var revision in OlderRevisions){
+            int k=Match(files,revision,out size);
+            if(k>=0)return k;
+        }
+        size=48;return -1;
     }
     public bool SizeMatches(int z){
         using(var key=Registry.CurrentUser.OpenSubKey(reg)){

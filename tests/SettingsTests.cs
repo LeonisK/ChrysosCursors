@@ -52,6 +52,21 @@ partial class Settings {
             }
             Change(-1,0);
             using(var key=Registry.CurrentUser.OpenSubKey(reg))if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Restore failed");
+            foreach(string rev in OlderRevisions){
+                Change(0,64);
+                using(var key=Registry.CurrentUser.OpenSubKey(reg,true)){
+                    for(int i=0;i<16;i++)key.SetValue(SetInfo.Role[i],Target(0,i,64,rev),RegistryValueKind.ExpandString);
+                    var active=Read(key);
+                    int z;
+                    if(Current(out z)>=0||EarlierSelection(out z)!=0||z!=64||
+                       RepairSize(0,64,32)||!XNode.DeepEquals(active,Read(key)))throw new Exception("Upgrade changed desktop");
+                    Change(0,64);
+                    if(Current(out z)!=0||z!=64)throw new Exception("New artwork not selected");
+                    Change(-1,0);
+                    if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Upgrade lost original scheme");
+                }
+            }
+            Console.WriteLine("Preview previous artwork selection, reapply and restore original OK");
             SimulateFailure=true;
             try{Change(0,64);throw new Exception("Failure not injected");}catch(IOException){}
             using(var key=Registry.CurrentUser.OpenSubKey(reg))if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Rollback failed");

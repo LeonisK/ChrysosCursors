@@ -9,12 +9,9 @@ using System.Runtime.InteropServices;
 using System.Collections.Generic;
 
 // Build .cur files from the original transparent sheets. No network or game files required.
-static class Pack {
-    static readonly Color Ink=Color.FromArgb(24,28,54), Gold=Color.FromArgb(255,216,133);
-    static readonly Color Rim=Color.FromArgb(177,191,216);
-    // Keep dark outlines readable; limit the brightest highlights only in the
-    // cursor output. Source sheets and the character picker keep their palette.
-    static readonly byte[] Tone=Enumerable.Range(0,256).Select(c=>(byte)Math.Round(c*.975-Math.Max(0,c-88)*.18)).ToArray();
+static partial class Pack {
+    static readonly Color Ink=Color.FromArgb(24,28,54), Gold=Color.FromArgb(231,185,108);
+    static readonly Color Rim=Color.FromArgb(151,166,190);
     static readonly Dictionary<string,byte[]> mixed=new Dictionary<string,byte[]>();
     static byte[] Bytes(Action<BinaryWriter> body){
         using(var m=new MemoryStream())using(var w=new BinaryWriter(m)){body(w);w.Flush();return m.ToArray();}
@@ -96,14 +93,15 @@ static class Pack {
     }
     // Marker geometry and hit point share one coordinate space, independent of the portrait.
     static PointF Glyph(Graphics g,int i,Color color){
-        var light=Color.FromArgb((color.R+215)/2,(color.G+220)/2,(color.B+235)/2);
+        // Tint only the pointer symbol. Keep large fills away from pure white.
+        var light=Color.FromArgb((color.R+180)/2,(color.G+190)/2,(color.B+208)/2);
         using(var dark=new SolidBrush(Ink))using(var tint=new SolidBrush(color))
         using(var gold=new SolidBrush(Gold))using(var line=Stroke(Ink,3.3f)){
             switch(i){
             case 0:
             case 1:
             case 2:
-                Shape(g,Color.White,4,4,37,19,22,23,16,37);
+                Shape(g,light,4,4,37,19,22,23,16,37);
                 g.FillPolygon(tint,Points(5,5,22,22,16,34));
                 g.FillPolygon(gold,Points(6,6,34,19,22,21));
                 g.FillPolygon(dark,Points(5,5,24,20,21,23));
@@ -117,26 +115,26 @@ static class Pack {
                 }
                 return new PointF(3,3);
             case 3:
-                Shape(g,Color.White,5,5,33,5,32,12,23,21,32,30,33,37,5,37,6,30,15,21,6,12);
+                Shape(g,light,5,5,33,5,32,12,23,21,32,30,33,37,5,37,6,30,15,21,6,12);
                 g.FillPolygon(gold,Points(9,10,29,10,19,21));
                 g.FillPolygon(tint,Points(9,33,29,33,19,25));
                 return new PointF(19,21);
             case 4:
                 using(var p=new GraphicsPath()){
                     p.AddPolygon(Points(19,4,23,4,23,19,38,19,38,23,23,23,23,38,19,38,19,23,4,23,4,19,19,19));
-                    Paint(g,p,Color.White);
+                    Paint(g,p,light);
                 }
                 g.FillEllipse(dark,18,18,6,6);
                 return new PointF(21,21);
             case 5:
-                Shape(g,Color.White,5,6,14,8,23,6,23,11,16,13,16,45,23,47,23,52,14,50,5,52,5,47,12,45,12,13,5,11);
+                Shape(g,light,5,6,14,8,23,6,23,11,16,13,16,45,23,47,23,52,14,50,5,52,5,47,12,45,12,13,5,11);
                 return new PointF(14,29);
             case 6:
                 Shape(g,Gold,4,35,7,20,24,4,36,5,34,17,19,32);
                 g.DrawLine(line,5,34,16,23);g.FillEllipse(dark,13,19,7,7);
                 return new PointF(3,36);
             case 7:
-                using(var p=new GraphicsPath()){p.AddEllipse(5,5,32,32);Paint(g,p,Color.White);}
+                using(var p=new GraphicsPath()){p.AddEllipse(5,5,32,32);Paint(g,p,light);}
                 using(var pen=Stroke(Color.FromArgb(210,41,67),5)){
                     g.DrawEllipse(pen,8,8,26,26);g.DrawLine(pen,12,12,30,30);
                 }
@@ -148,7 +146,7 @@ static class Pack {
                 var state=g.Save();
                 g.TranslateTransform(24,24);
                 g.RotateTransform(i==10?-45:i==12?90:i==13?45:0);
-                Shape(g,Color.White,-20,0,-8,-10,-8,-3,8,-3,8,-10,20,0,8,10,8,3,-8,3,-8,10);
+                Shape(g,light,-20,0,-8,-10,-8,-3,8,-3,8,-10,20,0,8,10,8,3,-8,3,-8,10);
                 g.FillPolygon(tint,Points(-17,0,-9,-7,-9,7));
                 g.FillPolygon(tint,Points(17,0,9,-7,9,7));
                 g.Restore(state);return new PointF(24,24);
@@ -169,36 +167,59 @@ static class Pack {
                     p.AddBezier(19,41,15,33,4,26,4,18);p.AddBezier(4,18,4,-1,34,-1,34,18);
                     p.AddBezier(34,18,34,26,23,33,19,41);p.CloseFigure();Paint(g,p,color);
                 }
-                g.FillEllipse(dark,12,11,14,14);g.FillEllipse(Brushes.White,15,14,8,8);
+                g.FillEllipse(dark,12,11,14,14);using(var center=new SolidBrush(light))g.FillEllipse(center,15,14,8,8);
                 return new PointF(19,41);
             }
         }
     }
-    static Bitmap CursorArt(Bitmap src,Rectangle cell,int k,int i,out PointF hotspot){
-        var dest=i==5?new RectangleF(108,92,397,397):new RectangleF(93,94,405,405);
-        using(var subject=Fit(src,cell,512,dest)){
-            var b=new Bitmap(512,512);
-            using(var g=Graphics.FromImage(b)){
-                Quality(g);
-                // A thin slate outline separates dark silhouettes from dark desktops.
-                using(var a=new ImageAttributes()){
-                    var matrix=new ColorMatrix{Matrix00=0,Matrix11=0,Matrix22=0,Matrix40=Rim.R/255f,Matrix41=Rim.G/255f,Matrix42=Rim.B/255f,Matrix33=.52f};
-                    a.SetColorMatrix(matrix);
-                    for(int t=0;t<8;t++){
-                        int dx=(int)Math.Round(3*Math.Cos(t*Math.PI/4)),dy=(int)Math.Round(3*Math.Sin(t*Math.PI/4));
-                        g.DrawImage(subject,new Rectangle(dx,dy,512,512),0,0,512,512,GraphicsUnit.Pixel,a);
-                    }
+    // The picker and all six native sizes sample the original sheet once. Keep
+    // the same colors and transparency, including anti-aliased hair and ribbons.
+    static Bitmap Portrait(Bitmap sheet,Rectangle cell,int side){
+        return Fit(sheet,cell,side,new RectangleF(1,1,side-2,side-2));
+    }
+    static Rectangle PortraitSlot(int role,int n){
+        bool text=role==5;
+        double scale=n/512.0;
+        int side=(int)Math.Round((text?397:405)*scale)+2;
+        return new Rectangle((int)Math.Round((text?108:93)*scale)-1,
+            (int)Math.Round((text?92:94)*scale)-1,side,side);
+    }
+    static Bitmap Symbol(int k,int i,out PointF hotspot){
+        var marker=new Bitmap(512,512,PixelFormat.Format32bppArgb);
+        using(var g=Graphics.FromImage(marker)){
+            Quality(g);
+            g.ScaleTransform(5.12f,5.12f);
+            hotspot=Glyph(g,i,ColorTranslator.FromHtml("#"+SetInfo.Accent[k]));
+        }
+        return marker;
+    }
+    static byte[] CursorArt(Bitmap sheet,Rectangle cell,Bitmap marker,int role,int n){
+        var slot=PortraitSlot(role,n);
+        using(var face=Portrait(sheet,cell,slot.Width))
+        using(var arrow=Fit(marker,new Rectangle(0,0,marker.Width,marker.Height),n,new RectangleF(0,0,n,n))){
+            // DIB stores straight BGRA. Avoid a second GDI+ conversion through
+            // premultiplied alpha, which changes fine semi-transparent edges.
+            var portrait=Pixels(face);
+            var pixels=Pixels(arrow);
+            for(int y=0;y<face.Height;y++)for(int x=0;x<face.Width;x++){
+                int u=x+slot.X,v=y+slot.Y;
+                if(u<0||v<0||u>=n||v>=n)continue;
+                int src=(y*face.Width+x)*4,dst=(v*n+u)*4;
+                int alpha=pixels[dst+3];
+                if(alpha==0){
+                    for(int c=0;c<4;c++)pixels[dst+c]=portrait[src+c];
+                }else if(alpha!=255&&portrait[src+3]!=0){
+                    int front=alpha*255,back=(255-alpha)*portrait[src+3],sum=front+back;
+                    for(int c=0;c<3;c++)
+                        pixels[dst+c]=(byte)((pixels[dst+c]*front+portrait[src+c]*back+sum/2)/sum);
+                    pixels[dst+3]=(byte)((sum+127)/255);
                 }
-                g.DrawImageUnscaled(subject,0,0);
-                g.ScaleTransform(5.12f,5.12f);
-                hotspot=Glyph(g,i,ColorTranslator.FromHtml("#"+SetInfo.Accent[k]));
             }
-            return b;
+            return pixels;
         }
     }
-    static byte[] Dib(Bitmap b){
-        int n=b.Width,stride=((n+31)/32)*4;byte[] p=Pixels(b);
-        for(int j=0;j<p.Length;j+=4){p[j]=Tone[p[j]];p[j+1]=Tone[p[j+1]];p[j+2]=Tone[p[j+2]];}
+    static byte[] Dib(int n,byte[] p){
+        int stride=((n+31)/32)*4;
         return Bytes(w=>{
             w.Write(40);w.Write(n);w.Write(n*2);w.Write((short)1);w.Write((short)32);
             w.Write(0);w.Write(n*(n*4+stride));w.Write(new byte[16]);
@@ -211,15 +232,14 @@ static class Pack {
             w.Write(mask);
         });
     }
-    static byte[] Cur(Bitmap source,PointF hot,bool icon=false){
+    static byte[] Cur(Bitmap sheet,Rectangle cell,Bitmap marker,int role,PointF hot,bool icon=false){
         int[] sizes=icon?new[]{256,128,64,48,32,24,16}:SetInfo.Sizes;
         return Bytes(w=>{
             w.Write((short)0);w.Write((short)(icon?1:2));w.Write((short)sizes.Length);
             int offset=6+16*sizes.Length;
             var data=new List<byte[]>();
             foreach(int n in sizes){
-                byte[] dib;
-                using(var b=Fit(source,new Rectangle(0,0,source.Width,source.Height),n,new RectangleF(0,0,n,n)))dib=Dib(b);
+                var dib=Dib(n,CursorArt(sheet,cell,marker,role,n));
                 w.Write((byte)n);w.Write((byte)n);w.Write((short)0);
                 w.Write((short)(icon?1:Math.Floor(hot.X*n/100)));
                 w.Write((short)(icon?32:Math.Floor(hot.Y*n/100)));
@@ -242,17 +262,17 @@ static class Pack {
                 Console.WriteLine(SetInfo.Id[k]);
                 using(var sheet=new Bitmap("art/"+SetInfo.Id[k]+".png")){
                     var cells=Cells(sheet);
-                    using(var portrait=Fit(sheet,cells[0],144,new RectangleF(1,1,142,142)))
+                    using(var portrait=Portrait(sheet,cells[0],144))
                     using(var ms=new MemoryStream()){
                         portrait.Save(ms,ImageFormat.Png);Add(a,SetInfo.Id[k]+".png",ms.ToArray());
                     }
                     for(int i=0;i<16;i++){
                         PointF hot;
-                        using(var art=CursorArt(sheet,cells[i],k,i,out hot)){
-                            var data=Cur(art,hot);
+                        using(var marker=Symbol(k,i,out hot)){
+                            var data=Cur(sheet,cells[i],marker,i,hot);
                             Add(z,SetInfo.FileName(k,i),data);
                             if(k==SetInfo.Lineup[i])mixed.Add(SetInfo.FileName(SetInfo.Team,i),data);
-                            if(k==0&&i==0)File.WriteAllBytes("build/main.ico",Cur(art,hot,true));
+                            if(k==0&&i==0)File.WriteAllBytes("build/main.ico",Cur(sheet,cells[i],marker,i,hot,true));
                         }
                     }
                 }

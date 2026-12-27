@@ -14,6 +14,40 @@ using System.Threading;
 
 partial class Settings {
 
+    void TestSizeGuard(Theme theme){
+        var original=File.ReadAllBytes(Backup);
+        int n=DevicePixels(64);
+        foreach(int tone in new[]{0,2}){
+            ChangeActiveTone(tone);
+            try{
+                for(int i=0;i<16;i++)
+                    NativeCursor.TestDesktop[i]=new NativeCursor(Target(2,i,64,Variants[tone]),n/2);
+                using(var key=Registry.CurrentUser.OpenSubKey(reg,true)){
+                    var before=Read(key);
+                    key.SetValue("CursorBaseSize",32);
+                    if(RepairSize(2,64))throw new Exception("User size overridden");
+                    key.SetValue("CursorBaseSize",64);
+                    if(RepairSize(1,64)||!RepairSize(2,64)||RepairSize(2,64))
+                        throw new Exception("Size reset not repaired exactly once");
+                    for(int i=0;i<16;i++){
+                        using(var target=new NativeCursor(Target(2,i,64,Variants[tone]),n))
+                            if(!NativeCursor.LiveBytes(i).SequenceEqual(target.ImageBytes()))throw new Exception("Role "+i);
+                    }
+                    // A temporary external cursor must survive a partial reset of the hand.
+                    using(var other=new NativeCursor(theme.PathOf(5,0),n/2))other.Install(0);
+                    var foreign=NativeCursor.LiveBytes(0);
+                    using(var hand=new NativeCursor(Target(2,11,64,Variants[tone]),n/2))hand.Install(11);
+                    if(!RepairSize(2,64)||NativeCursor.LiveWidth(11)!=n||!foreign.SequenceEqual(NativeCursor.LiveBytes(0))||
+                       !original.SequenceEqual(File.ReadAllBytes(Backup))||!XNode.DeepEquals(before,Read(key)))
+                        throw new Exception("Partial reset or foreign cursor");
+                    using(var returned=new NativeCursor(Target(2,0,64,Variants[tone]),n/2))returned.Install(0);
+                    if(!RepairSize(2,64)||NativeCursor.LiveWidth(0)!=n)throw new Exception("Delayed restore failed");
+                }
+            }finally{NativeCursor.ClearTestDesktop();}
+        }
+        ChangeActiveTone(0);
+        Console.WriteLine("Full, partial and delayed resets, external cursor and both tones OK");
+    }
     public void Test(Theme theme){
         if(!test)throw new InvalidOperationException();
         try{
@@ -38,12 +72,11 @@ partial class Settings {
                 int n;if(Current(out n)!=k||n!=z||!SizeMatches(z))throw new Exception("Test failed");
                 if(z==64){
                     var saved=LoadBackup();
-                    if(!RepairSize(k,z,32)||RepairSize(k,z,256)||RepairSize(k,z,0)||
-                       RepairSize((k+1)%SetInfo.Id.Length,z,32)||!XNode.DeepEquals(saved,LoadBackup()))
-                        throw new Exception("Size recovery failed");
+                    if(!ShouldKeepSize()||!XNode.DeepEquals(saved,LoadBackup()))
+                        throw new Exception("Size guard not enabled");
                     using(var changed=Registry.CurrentUser.OpenSubKey(reg,true)){
                         changed.SetValue("CursorBaseSize",32);
-                        if(RepairSize(k,z,32))throw new Exception("External size override");
+                        if(ShouldKeepSize())throw new Exception("External size override");
                         changed.SetValue("CursorBaseSize",z);
                     }
                 }
@@ -54,6 +87,7 @@ partial class Settings {
             using(var key=Registry.CurrentUser.OpenSubKey(reg))if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Restore failed");
             try{ChangeActiveTone(2);throw new Exception("Foreign profile changed");}catch(IOException){}
             Change(2,64);
+            TestSizeGuard(theme);
             var first=File.ReadAllBytes(Backup);
             foreach(int tone in new[]{1,2,3,0}){
                 ChangeActiveTone(tone);
@@ -77,7 +111,7 @@ partial class Settings {
                     var active=Read(key);
                     int z;
                     if(Current(out z)>=0||EarlierSelection(out z)!=0||z!=64||
-                       RepairSize(0,64,32)||!XNode.DeepEquals(active,Read(key)))throw new Exception("Upgrade changed desktop");
+                       ShouldKeepSize()||!XNode.DeepEquals(active,Read(key)))throw new Exception("Upgrade changed desktop");
                     Change(0,64);
                     if(Current(out z)!=0||z!=64)throw new Exception("New artwork not selected");
                     Change(-1,0);
@@ -105,7 +139,7 @@ partial class Settings {
                 key.SetValue("","Other theme");
                 key.SetValue("CursorBaseSize",64);
                 var external=Read(key);
-                int dummy;if(Current(out dummy)>=0||RepairSize(SetInfo.Team,48,32))throw new Exception("External theme taken over");
+                int dummy;if(Current(out dummy)>=0||ShouldKeepSize())throw new Exception("External theme taken over");
                 Uninstall();
                 if(!XNode.DeepEquals(external,Read(key)))throw new Exception("External theme damaged");
             }

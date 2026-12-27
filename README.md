@@ -2,7 +2,7 @@
 
 《崩坏：星穹铁道》翁法罗斯主题的 Windows 鼠标指针工具。13 位黄金裔各有 16 个静态表情，共 208 个独立动作。默认的「逐火同行」把 13 位角色放进同一套方案，输入文字时那刻夏批论文，移动时赛飞儿背着钱袋跑，忙碌时蝴蝶停在遐蝶鼻尖。
 
-[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.6/ChrysosCursors-1.0.6.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.6/ChrysosCursors-1.0.6-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
+[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.7/ChrysosCursors-1.0.7.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.7/ChrysosCursors-1.0.7-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
 
 ![逐火同行桌面版，右侧是翁法罗斯双环星带和麦田](docs/preview.png)
 
@@ -12,6 +12,8 @@
 2. 选角色，将鼠标移到状态格里试用。右侧可以切换星空、浅色和深色背景。选好小、中、大后点击「应用到桌面」，已启用的方案可直接切换大小。成功保存到 Windows 后，关闭窗口仍然有效。
 3. 点击「恢复原指针」还原之前的方案。安装版卸载时尝试恢复，便携版请先恢复再删除。备份和指针保存在 `%LOCALAPPDATA%\ChrysosCursors`。
 4. 「导出指针包」包含 13 套单人方案与 1 套混搭方案，每个 CUR 文件带 32、48、64、96、128 和 256 像素六种分辨率。
+
+默认勾选「关窗后保持大小」。使用中号或大号时，关窗后程序留在系统托盘，只恢复本方案被缩小的指针。双击托盘图标或重新启动程序可打开窗口，右键可彻底退出。取消勾选后关窗直接退出。临时使用仍会在关闭时恢复原指针。升级前请先从托盘退出旧版。
 
 **指针明暗**
 

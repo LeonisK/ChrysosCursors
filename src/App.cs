@@ -17,8 +17,8 @@ using Brush=System.Windows.Media.Brush;
 [assembly:System.Reflection.AssemblyTitle("逐火指针")]
 [assembly:System.Reflection.AssemblyDescription("翁法罗斯 · 黄金裔桌面指针")]
 [assembly:System.Reflection.AssemblyProduct("逐火指针")]
-[assembly:System.Reflection.AssemblyVersion("1.0.6.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.6.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.7.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.7.0")]
 
 partial class Studio:Window {
     const int W=1140,H=794;
@@ -82,7 +82,7 @@ partial class Studio:Window {
 
     public Studio(Theme data,Settings environment=null){
         settings=environment??new Settings();
-        theme=data;Title="逐火指针  ·  黄金裔   v1.0.6";Background=ink;
+        theme=data;Title="逐火指针  ·  黄金裔   v1.0.7";Background=ink;
         FontFamily=new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
@@ -104,21 +104,71 @@ partial class Studio:Window {
             if(source!=null&&source.CompositionTarget!=null)dpi=source.CompositionTarget.TransformToDevice.M11;
             UpdateCursors();
         };
-        var monitor=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
-        monitor.Tick+=(s,e)=>CheckDesktopSize();
+        var monitor=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
+        monitor.Tick+=(s,e)=>{
+            if(reopen!=null&&reopen.WaitOne(0))ShowStudio();
+            CheckDesktopSize();
+        };
         Loaded+=(s,e)=>{if(IsVisible){CheckDesktopSize();monitor.Start();}};
         Closing+=(s,e)=>{
-            if(!settings.HasTemporary)return;
+            if(!settings.HasTemporary){
+                if(!quitting&&IsVisible&&keepSize.IsChecked==true){
+                    try{
+                        if(settings.ShouldKeepSize()){
+                            HideToTray();
+                            e.Cancel=true;
+                        }
+                    }catch(Exception ex){
+                        if(tray!=null)tray.Visible=false;
+                        e.Cancel=true;
+                        keepSize.IsChecked=false;
+                        status.Text="无法启用托盘，请再次关闭窗口";
+                        status.ToolTip=ex.Message;
+                    }
+                }
+                return;
+            }
             try{RestoreSession();}
             catch(Exception ex){
                 e.Cancel=MessageBox.Show(this,ex.Message+"\n\n仍要关闭吗？未恢复的指针可在 Windows 鼠标属性中重选。",
                     "恢复原指针",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes;
             }
         };
-        Closed+=(s,e)=>monitor.Stop();
+        Closed+=(s,e)=>{
+            monitor.Stop();
+            if(tray!=null){tray.Visible=false;tray.Dispose();trayMenu.Dispose();trayIcon.Dispose();}
+        };
     }
     int temporary=-1,tempSize;
-    int previousWidth;
+    CheckBox keepSize;
+    System.Windows.Forms.NotifyIcon tray;
+    System.Windows.Forms.ContextMenuStrip trayMenu;
+    System.Drawing.Icon trayIcon;
+    bool quitting;
+    int inactiveTicks;
+    System.Threading.EventWaitHandle reopen;
+    void HideToTray(){
+        if(tray==null){
+            trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            trayMenu=new System.Windows.Forms.ContextMenuStrip();
+            trayMenu.Items.Add("打开逐火指针",null,(s,e)=>Dispatcher.BeginInvoke(new Action(ShowStudio)));
+            trayMenu.Items.Add("退出并停止保持大小",null,(s,e)=>Dispatcher.BeginInvoke(new Action(ExitStudio)));
+            tray=new System.Windows.Forms.NotifyIcon{Icon=trayIcon,ContextMenuStrip=trayMenu,Text="逐火指针 · 正在保持指针大小"};
+            tray.DoubleClick+=(s,e)=>Dispatcher.BeginInvoke(new Action(ShowStudio));
+        }
+        inactiveTicks=0;
+        tray.Visible=true;
+        Hide();
+    }
+    void ShowStudio(){
+        if(quitting)return;
+        if(tray!=null)tray.Visible=false;
+        if(!IsVisible)Show();
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        Activate();
+    }
+    void ExitStudio(){quitting=true;Close();}
+
     void CheckDesktopSize(){
         if(temporary>=0)return;
         try{
@@ -128,21 +178,21 @@ partial class Studio:Window {
                 liveTone=activeTone;
                 live=active;
                 liveSize=size;
-                previousWidth=0;
                 UpdateStatus();
             }
-            if(live<0)return;
-            int width=NativeCursor.ArrowWidth();
-            // Ignore transient cursor changes while another application has control.
-            if(width==previousWidth && settings.RepairSize(live,liveSize,width)){
-                previousWidth=0;
-                UpdateStatus();
-            }else previousWidth=width;
+            if(!IsVisible&&tray!=null&&tray.Visible){
+                // Scheme switches can briefly expose mixed paths during a write.
+                if(live<0||liveSize<=32||!settings.CanRestore||!settings.SizeMatches(liveSize)){
+                    if(++inactiveTicks>=4)ExitStudio();
+                    return;
+                }
+                inactiveTicks=0;
+            }
+            if(live>=0&&settings.RepairSize(live,liveSize))UpdateStatus();
         }catch(Exception ex){
             if(!(ex is IOException || ex is UnauthorizedAccessException ||
                 ex is System.ComponentModel.Win32Exception || ex is System.Xml.XmlException ||
                 ex is InvalidDataException || ex is System.Security.SecurityException))throw;
-            previousWidth=0;
             apply.IsEnabled=true;
             status.Text="无法自动恢复大小，请重新应用指针";
         }
@@ -161,6 +211,11 @@ partial class Studio:Window {
         Text(page,"逐火指针",87,13,141,51,29,paper,true);
         Round(page,227,29,1,23,line,line,0,0);
         Text(page,"崩坏：星穹铁道  ·  黄金裔",246,21,285,38,15,gold);
+        keepSize=Add(page,new CheckBox{
+            Content="关窗后保持大小",IsChecked=true,Foreground=muted,FontSize=13,
+            VerticalContentAlignment=VerticalAlignment.Center,
+            ToolTip="使用中号或大号时，关闭窗口后在系统托盘保持指针大小。右键托盘图标可彻底退出。"
+        },691,24,152,32);
         ActionButton("导出指针包",852,21,122,38,tile,paper,Export);
         restore=ActionButton("恢复原指针",986,21,122,38,tile,paper,()=>Change(-1));
     }
@@ -385,8 +440,16 @@ partial class Studio:Window {
         bool qa=args.Contains("--preview");
         try{
             using(var data=new Theme()){
-                var app=new Application();var view=new Studio(data);
-                if(qa)view.Preview();else app.Run(view);
+                var app=new Application();
+                if(qa){new Studio(data).Preview();return 0;}
+                bool first;
+                using(var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,
+                    @"Local\ChrysosCursors.ShowStudio.107",out first)){
+                    if(!first){wake.Set();return 0;}
+                    var view=new Studio(data){reopen=wake};
+                    app.SessionEnding+=(s,e)=>view.quitting=true;
+                    app.Run(view);
+                }
             }
             return 0;
         }catch(Exception e){

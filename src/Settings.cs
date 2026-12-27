@@ -17,11 +17,13 @@ partial class Settings {
     static readonly string[] roles=SetInfo.Role.Concat(new[]{"Person"}).ToArray();
     static readonly string[] keys=roles.Concat(new[]{"","Scheme Source","CursorBaseSize"}).ToArray();
     readonly string root,reg;
+    #if QA
     readonly bool test;
+    #endif
     string Backup{get{return Path.Combine(root,"previous.xml");}}
     public bool CanRestore{get{return File.Exists(Backup);}}
     public Settings(){
-        root=Theme.Home;reg=keyPath;test=false;
+        root=Theme.Home;reg=keyPath;
     }
 #if QA
     public Settings(string folder){
@@ -180,23 +182,41 @@ partial class Settings {
             return key!=null&&object.Equals(key.GetValue("CursorBaseSize",32),z);
         }
     }
-    // A scheme reload can shrink the live cursor without changing CursorBaseSize.
-    // Reinstall only this program's active scheme, without writing settings or backups.
-    public bool RepairSize(int hero,int size,int width){
-        if(hero<0||width<=0||width>=DevicePixels(size))return false;
+    public bool ShouldKeepSize(){
+        int size;
+        return CanRestore&&Current(out size)>=0&&size>32&&SizeMatches(size);
+    }
+    // Computer Use may temporarily replace the system cursors and then reload
+    // the correct files on a smaller canvas. Only touch an exact smaller copy of
+    // our own cursor. Do not replace the temporary pointer or another program's.
+    public bool RepairSize(int hero,int size){
+        int pixels=DevicePixels(size);
+        if(hero<0||size<=32||!CanRestore)return false;
+        bool smaller=false;
+        for(int i=0;i<SetInfo.Role.Length;i++){
+            int w=NativeCursor.LiveWidth(i);
+            if(w>0&&w<pixels){smaller=true;break;}
+        }
+        if(!smaller)return false;
         bool repaired=false;
         Locked(()=>{
             int activeSize,tone;
-            if(Current(out activeSize,out tone)!=hero||activeSize!=size||!SizeMatches(size)||!CanRestore)return;
+            if(Current(out activeSize,out tone)!=hero||activeSize!=size||!SizeMatches(size))return;
             if((string)LoadBackup().Attribute("appliedSize")!=size.ToString())return;
-            if(!test){
-                int pixels=DevicePixels(size);
-                if(NativeCursor.ArrowWidth()!=width)return;
-                for(int i=0;i<SetInfo.Role.Length;i++){
-                    using(var cursor=new NativeCursor(Target(hero,i,size,Variants[tone]),pixels))cursor.Install(i);
+            for(int i=0;i<SetInfo.Role.Length;i++){
+                int w=NativeCursor.LiveWidth(i);
+                if(w<=0||w>=pixels)continue;
+                string file=Target(hero,i,size,Variants[tone]);
+                using(var candidate=new NativeCursor(file,w)){
+                    var expected=candidate.ImageBytes();
+                    if(!expected.SequenceEqual(NativeCursor.LiveBytes(i)))continue;
+                    using(var cursor=new NativeCursor(file,pixels)){
+                        if(!expected.SequenceEqual(NativeCursor.LiveBytes(i)))continue;
+                        cursor.Install(i);
+                        repaired=true;
+                    }
                 }
             }
-            repaired=true;
         });
         return repaired;
     }

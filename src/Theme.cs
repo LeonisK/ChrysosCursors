@@ -29,9 +29,9 @@ sealed class NativeCursor : SafeHandleZeroOrMinusOneIsInvalid {
         public ushort planes,bitsPerPixel;
         public IntPtr bits;
     }
-    public static int ArrowWidth(){
+    public static int LiveWidth(int role){
         // LoadCursor returns a shared handle. GetIconInfo creates private bitmap copies.
-        IntPtr arrow=LoadCursor(IntPtr.Zero,(IntPtr)systemRoles[0]);
+        IntPtr arrow=Live(role);
         IconInfo icon;
         if(arrow==IntPtr.Zero||!GetIconInfo(arrow,out icon))return 0;
         try{

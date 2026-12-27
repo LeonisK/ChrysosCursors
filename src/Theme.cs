@@ -197,6 +197,35 @@ sealed class NativeCursor : SafeHandleZeroOrMinusOneIsInvalid {
     }
 #endif
 }
+// Only the moving pointer is adjusted. Artwork previews stay at their reference
+// values so users can compare them against the pointer on their own display.
+static class PointerTone {
+    public static readonly string[] Labels={"原色","稍暗","较深","更深"};
+    public static readonly byte[][] Tables={
+        Curve(1,1),Curve(.86,1.07),Curve(.72,1.15),Curve(.54,1.22)
+    };
+    static byte[] Curve(double gain,double gamma){
+        return Enumerable.Range(0,256).Select(c=>(byte)Math.Round(255*gain*Math.Pow(c/255.0,gamma))).ToArray();
+    }
+    public static byte[] Read(ZipArchiveEntry entry,int tone){
+        byte[] data;
+        using(var ms=new MemoryStream())using(var input=entry.Open()){
+            input.CopyTo(ms);data=ms.ToArray();
+        }
+        if(tone==0)return data;
+        var table=Tables[tone];
+        // Our embedded CURs are 32-bit, straight BGRA. Leave the alpha, AND mask,
+        // directory, and hotspots intact, including the 256px entry (size byte 0).
+        for(int i=0;i<SetInfo.Sizes.Length;i++){
+            int n=SetInfo.Sizes[i],start=BitConverter.ToInt32(data,18+i*16)+40;
+            for(int p=start;p<start+4*n*n;p+=4){
+                if(data[p+3]==0)continue;
+                for(int c=p;c<p+3;c++)data[c]=table[data[c]];
+            }
+        }
+        return data;
+    }
+}
 sealed class Theme : IDisposable {
     public static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ChrysosCursors");
     readonly string cache=Path.Combine(Path.GetTempPath(),"ChrysosCursors-"+Guid.NewGuid().ToString("N"));
@@ -235,14 +264,31 @@ sealed class Theme : IDisposable {
     public BitmapSource Portrait(int k){return images[SetInfo.Id[k]];}
     public BitmapSource Sky{get{return images["sky"];}}
     // Only extract sets the user actually previews. Never reuse another process's files.
-    public string PathOf(int k,int i){
-        string name=SetInfo.FileName(k,i),path=Path.Combine(cache,name);
+    static string CachedName(int k,int i,int tone){
+        string name=SetInfo.FileName(k,i);
+        return tone==0?name:Path.ChangeExtension(name,tone+".cur");
+    }
+    public string PathOf(int k,int i,int tone=0){
+        string path=Path.Combine(cache,CachedName(k,i,tone));
         if(!File.Exists(path)){
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            using(var src=bundle.GetEntry(name).Open())
-            using(var target=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))src.CopyTo(target);
+            var data=PointerTone.Read(bundle.GetEntry(SetInfo.FileName(k,i)),tone);
+            using(var target=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                target.Write(data,0,data.Length);
         }
         return path;
+    }
+    public static void Export(Stream output,int tone){
+        using(var source=Pack()){
+            if(tone==0){source.CopyTo(output);return;}
+            using(var z=new ZipArchive(source,ZipArchiveMode.Read))
+            using(var result=new ZipArchive(output,ZipArchiveMode.Create,true)){
+                foreach(var item in z.Entries){
+                    var data=PointerTone.Read(item,tone);
+                    using(var dest=result.CreateEntry(item.FullName).Open())dest.Write(data,0,data.Length);
+                }
+            }
+        }
     }
     public BitmapSource Art(int k,int i){
         k=SetInfo.Owner(k,i);
@@ -261,10 +307,10 @@ sealed class Theme : IDisposable {
         }
         return images[key];
     }
-    public Cursor Get(int k,int i,int size){
+    public Cursor Get(int k,int i,int size,int tone=0){
         k=SetInfo.Owner(k,i);
-        string key=SetInfo.FileName(k,i)+size;
-        if(!cursors.ContainsKey(key))cursors[key]=CursorInteropHelper.Create(new NativeCursor(PathOf(k,i),size));
+        string key=CachedName(k,i,tone)+size;
+        if(!cursors.ContainsKey(key))cursors[key]=CursorInteropHelper.Create(new NativeCursor(PathOf(k,i,tone),size));
         return cursors[key];
     }
     public void Dispose(){
@@ -275,7 +321,8 @@ sealed class Theme : IDisposable {
             for(int k=0;k<SetInfo.Id.Length;k++){
                 var d=Path.Combine(cache,SetInfo.Id[k]);
                 if(!Directory.Exists(d)||(File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0)continue;
-                for(int i=0;i<16;i++)File.Delete(Path.Combine(cache,SetInfo.FileName(k,i)));
+                for(int i=0;i<16;i++)for(int tone=0;tone<PointerTone.Labels.Length;tone++)
+                    File.Delete(Path.Combine(cache,CachedName(k,i,tone)));
                 if(!Directory.EnumerateFileSystemEntries(d).Any())Directory.Delete(d);
             }
             if(!Directory.EnumerateFileSystemEntries(cache).Any())Directory.Delete(cache);

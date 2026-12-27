@@ -43,7 +43,7 @@ partial class Settings {
         if(failure!=null)throw new IOException("部分指针尚未恢复，请再点一次“恢复原指针”。"+failure.Message,failure);
         session.ReleaseMutex();session.Dispose();session=null;
     }
-    public void Temporary(Theme theme,int hero,int size){
+    public void Temporary(Theme theme,int hero,int size,int tone=0){
         if(hero<0||hero>=SetInfo.Id.Length||!scales.Contains(size))throw new ArgumentOutOfRangeException();
         var next=new NativeCursor[originals.Length];
         BeginTemporary();
@@ -53,7 +53,7 @@ partial class Settings {
             int px=DevicePixels(size);
             var files=CursorFiles();
             for(int i=0;i<next.Length;i++){
-                next[i]=new NativeCursor(theme.PathOf(hero,i),px);
+                next[i]=new NativeCursor(theme.PathOf(hero,i,tone),px);
                 if(applied[i]!=null&&!applied[i].SequenceEqual(NativeCursor.LiveBytes(i)))ReleaseRole(i);
                 if(originals[i]==null)originals[i]=NativeCursor.Capture(i,files[i]);
             }

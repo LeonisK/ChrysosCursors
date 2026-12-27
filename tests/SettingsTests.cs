@@ -52,6 +52,24 @@ partial class Settings {
             }
             Change(-1,0);
             using(var key=Registry.CurrentUser.OpenSubKey(reg))if(!XNode.DeepEquals(snapshot,Read(key))||CanRestore)throw new Exception("Restore failed");
+            try{ChangeActiveTone(2);throw new Exception("Foreign profile changed");}catch(IOException){}
+            Change(2,64);
+            var first=File.ReadAllBytes(Backup);
+            foreach(int tone in new[]{1,2,3,0}){
+                ChangeActiveTone(tone);
+                int z,currentTone;
+                if(Current(out z,out currentTone)!=2||z!=64||currentTone!=tone||
+                   !File.ReadAllBytes(Backup).SequenceEqual(first))throw new Exception("Tone persistence");
+                for(int i=0;i<16;i++){
+                    var file=Target(2,i,64,Variants[tone]);
+                    if(!File.ReadAllBytes(file).SequenceEqual(File.ReadAllBytes(theme.PathOf(2,i,tone))))
+                        throw new Exception("Different preview and desktop");
+                }
+            }
+            Change(-1,0);
+            using(var key=Registry.CurrentUser.OpenSubKey(reg))
+                if(!XNode.DeepEquals(snapshot,Read(key)))throw new Exception("Tone restore");
+            Console.WriteLine("Four desktop tones, backup, non-owned scheme and restore OK");
             foreach(string rev in OlderRevisions){
                 Change(0,64);
                 using(var key=Registry.CurrentUser.OpenSubKey(reg,true)){

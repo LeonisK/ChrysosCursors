@@ -34,9 +34,15 @@ partial class Settings {
     static extern bool SystemParametersInfo(uint action,uint param,IntPtr value,uint options);
 #endif
     [DllImport("user32.dll")]static extern uint GetDpiForSystem();
+    [DllImport("user32.dll")]static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     static int DevicePixels(int size){
+        // A command-line adjustment may run before WPF establishes DPI awareness.
         uint dpi=96;
-        try{dpi=GetDpiForSystem();}catch(EntryPointNotFoundException){}
+        try{
+            IntPtr old=SetThreadDpiAwarenessContext(new IntPtr(-4));
+            try{dpi=GetDpiForSystem();}
+            finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
+        }catch(EntryPointNotFoundException){}
         return Math.Min(256,Math.Max(32,(int)Math.Round(size*dpi/96.0)));
     }
     void Refresh(XElement to){
@@ -51,7 +57,7 @@ partial class Settings {
         int n=DevicePixels(z);
         for(int i=0;i<16;i++){
             var file=Field(to,roles[i]).Value;
-            if(!Enumerable.Range(0,SetInfo.Id.Length).Any(k=>string.Equals(file,Target(k,i,z),StringComparison.OrdinalIgnoreCase)))continue;
+            if(!Variants.Any(v=>Enumerable.Range(0,SetInfo.Id.Length).Any(k=>string.Equals(file,Target(k,i,z,v),StringComparison.OrdinalIgnoreCase))))continue;
             using(var h=new NativeCursor(file,n))h.Install(i);
         }
 #endif
@@ -128,13 +134,14 @@ partial class Settings {
     // New artwork uses a new directory. Do not overwrite a file that may be
     // selected by Windows or edited by the user in a previous release.
     const string Revision="v4";
+    static readonly string[] Variants={Revision,"v5a","v5b","v5c"};
     static readonly string[] OlderRevisions={"v3","v2","v1"};
     string Top(int size,string revision=Revision){return Path.Combine(root,revision+(size==32?"S":size==48?"M":""));}
     string Target(int k,int i,int size=64,string revision=Revision){
         return Path.GetFullPath(Path.Combine(Top(size,revision),SetInfo.FileName(k,Math.Min(i,15))));
     }
     bool Owned(string path){
-        return path!=null&&scales.Any(z=>OlderRevisions.Concat(new[]{Revision}).Any(r=>
+        return path!=null&&scales.Any(z=>OlderRevisions.Concat(Variants).Any(r=>
             path.StartsWith(Top(z,r)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)));
     }
     string[] CursorFiles(){
@@ -150,7 +157,15 @@ partial class Settings {
         }
         return -1;
     }
-    public int Current(out int size){return Match(CursorFiles(),Revision,out size);}
+    public int Current(out int size){int tone;return Current(out size,out tone);}
+    public int Current(out int size,out int tone){
+        var files=CursorFiles();
+        for(tone=0;tone<Variants.Length;tone++){
+            int k=Match(files,Variants[tone],out size);
+            if(k>=0)return k;
+        }
+        tone=0;size=48;return -1;
+    }
     // Preselect an older pack for preview only. Upgrading never changes the desktop.
     public int EarlierSelection(out int size){
         var files=CursorFiles();
@@ -171,14 +186,14 @@ partial class Settings {
         if(hero<0||width<=0||width>=DevicePixels(size))return false;
         bool repaired=false;
         Locked(()=>{
-            int activeSize;
-            if(Current(out activeSize)!=hero||activeSize!=size||!SizeMatches(size)||!CanRestore)return;
+            int activeSize,tone;
+            if(Current(out activeSize,out tone)!=hero||activeSize!=size||!SizeMatches(size)||!CanRestore)return;
             if((string)LoadBackup().Attribute("appliedSize")!=size.ToString())return;
             if(!test){
                 int pixels=DevicePixels(size);
                 if(NativeCursor.ArrowWidth()!=width)return;
                 for(int i=0;i<SetInfo.Role.Length;i++){
-                    using(var cursor=new NativeCursor(Target(hero,i,size),pixels))cursor.Install(i);
+                    using(var cursor=new NativeCursor(Target(hero,i,size,Variants[tone]),pixels))cursor.Install(i);
                 }
             }
             repaired=true;
@@ -186,9 +201,9 @@ partial class Settings {
         return repaired;
     }
     static string Title(int k){return "逐火 · "+SetInfo.Name[k];}
-    XElement Scheme(int k,int size,XElement before){
+    XElement Scheme(int k,int size,XElement before,int tone){
         var x=new XElement("cursors");
-        for(int i=0;i<16;i++)x.Add(Row(roles[i],Target(k,i,size),RegistryValueKind.ExpandString));
+        for(int i=0;i<16;i++)x.Add(Row(roles[i],Target(k,i,size,Variants[tone]),RegistryValueKind.ExpandString));
         x.Add(new XElement(Field(before,"Person")));
         x.Add(Row("",Title(k),RegistryValueKind.String));
         x.Add(Row("Scheme Source",1,RegistryValueKind.DWord));
@@ -208,18 +223,16 @@ partial class Settings {
         }
         return result;
     }
-    void Prepare(int k,int size){
+    void Prepare(int k,int size,int tone){
+        string revision=Variants[tone];
         if(k<0||k>=SetInfo.Id.Length||!scales.Contains(size))throw new ArgumentOutOfRangeException();
-        foreach(string d in new[]{root,Top(size),Path.GetDirectoryName(Target(k,0,size))}){
+        foreach(string d in new[]{root,Top(size,revision),Path.GetDirectoryName(Target(k,0,size,revision))}){
             Directory.CreateDirectory(d);Plain(d);
         }
         using(var zip=new ZipArchive(Theme.Pack(),ZipArchiveMode.Read))
         for(int i=0;i<16;i++){
-            string path=Target(k,i,size);
-            byte[] data;
-            using(var ms=new MemoryStream())using(var input=zip.GetEntry(SetInfo.FileName(k,i)).Open()){
-                input.CopyTo(ms);data=ms.ToArray();
-            }
+            string path=Target(k,i,size,revision);
+            var data=PointerTone.Read(zip.GetEntry(SetInfo.FileName(k,i)),tone);
             if(File.Exists(path)){
                 Plain(path);
                 if(new FileInfo(path).Length!=data.Length||!File.ReadAllBytes(path).SequenceEqual(data))
@@ -242,8 +255,18 @@ partial class Settings {
             try{action();}finally{mutex.ReleaseMutex();}
         }
     }
-    public void Change(int k,int size){
-        Locked(()=>ChangeCore(k,size));
+    public void Change(int k,int size,int tone=0){
+        Locked(()=>ChangeCore(k,size,tone));
+    }
+    // Only adjust a complete active profile. Never touch a foreign or mixed scheme.
+    public void ChangeActiveTone(int tone){
+        Locked(()=>{
+            int size,oldTone;
+            int k=Current(out size,out oldTone);
+            if(k<0||!CanRestore||!SizeMatches(size)||tone<0||tone>=Variants.Length)
+                throw new IOException("当前桌面未使用完整的逐火指针方案。");
+            if(oldTone!=tone)ChangeCore(k,size,tone);
+        });
     }
     public sealed class AccessDenied : IOException {
         public AccessDenied(Exception inner):base("当前窗口无法写入 Windows 指针设置。",inner){}
@@ -262,7 +285,7 @@ partial class Settings {
             Validate(Read(key));
         }
     }
-    void ChangeCore(int k,int size){
+    void ChangeCore(int k,int size,int tone=0){
         using(var key=OpenCursorKey()){
             if(key==null)throw new IOException("未找到当前用户的指针设置。");
             var before=Read(key);
@@ -273,9 +296,9 @@ partial class Settings {
             if(k<0&&!roles.Any(name=>Owned(Field(before,name).Value))){
                 File.Delete(Backup);return;
             }
-            var after=k<0?original:Scheme(k,size,before);
+            var after=k<0?original:Scheme(k,size,before,tone);
             if(k>=0){
-                Prepare(k,size);
+                Prepare(k,size,tone);
                 original.SetAttributeValue("appliedSize",size);
                 SaveBackup(original);
             }
@@ -303,22 +326,20 @@ partial class Settings {
                 if(key==null||roles.Any(r=>Owned(key.GetValue(r) as string)))return;
             }
             // Delete only byte-identical resources. Keep every foreign or modified file.
-            foreach(int z in scales){
-            string top=Top(z);
+            foreach(int z in scales)for(int tone=0;tone<Variants.Length;tone++){
+            string revision=Variants[tone],top=Top(z,revision);
             if(Directory.Exists(top)){
                 Plain(top);
                 using(var zip=new ZipArchive(Theme.Pack(),ZipArchiveMode.Read)){
                     for(int k=0;k<SetInfo.Id.Length;k++){
-                        var folder=Path.GetDirectoryName(Target(k,0,z));
+                        var folder=Path.GetDirectoryName(Target(k,0,z,revision));
                         if(!Directory.Exists(folder))continue;
                         Plain(folder);
                         for(int i=0;i<16;i++){
-                            var path=Target(k,i,z);if(!File.Exists(path))continue;
+                            var path=Target(k,i,z,revision);if(!File.Exists(path))continue;
                             Plain(path);var entry=zip.GetEntry(SetInfo.FileName(k,i));
                             if(new FileInfo(path).Length!=entry.Length)continue;
-                            using(var ms=new MemoryStream())using(var stream=entry.Open()){
-                                stream.CopyTo(ms);if(ms.ToArray().SequenceEqual(File.ReadAllBytes(path)))File.Delete(path);
-                            }
+                            if(PointerTone.Read(entry,tone).SequenceEqual(File.ReadAllBytes(path)))File.Delete(path);
                         }
                         if(!Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder);
                     }

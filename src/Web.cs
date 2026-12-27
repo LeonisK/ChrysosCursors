@@ -29,7 +29,7 @@ static class Web {
                 poses=Enumerable.Range(0,16).Select(i=>CursorData(theme,k,i)).ToArray()
             }).ToArray();
             var json=new JavaScriptSerializer{MaxJsonLength=64000000};
-            var data=new {cast=cast,names=SetInfo.Name,roles=SetInfo.Label,lineup=SetInfo.Lineup,sizes=SetInfo.Options};
+            var data=new {cast=cast,names=SetInfo.Name,roles=SetInfo.Label,lineup=SetInfo.Lineup,sizes=SetInfo.Options,tones=PointerTone.Tables.Select(t=>t.Select(c=>(int)c).ToArray()).ToArray()};
             string output=File.ReadAllText("src/demo.html")
                 .Replace("/*SKY*/","data:image/jpeg;base64,"+Convert.ToBase64String(File.ReadAllBytes("build/sky.jpg")))
                 .Replace("/*PACK*/",json.Serialize(data));

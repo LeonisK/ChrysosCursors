@@ -41,6 +41,9 @@ partial class Studio {
             view.SelectHero(8);
             view.UseTemporary();
             if(!settings.HasTemporary||!view.restore.IsEnabled)throw new Exception("No temporary theme");
+            var art=view.large.Source;
+            view.toneButtons[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if(view.tempTone!=2||view.large.Source!=art||!settings.HasTemporary)throw new Exception("Temporary pointer tone");
             foreach(int size in SetInfo.Options)view.ChooseSize(size);
             view.SelectHero(2);view.UseTemporary();
             view.restore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

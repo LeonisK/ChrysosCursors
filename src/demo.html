@@ -46,6 +46,8 @@ footer{text-align:center;margin:8px auto 0;line-height:1.8}
 @media(max-width:1020px){nav{grid-template-columns:repeat(7,1fr)}nav img{width:42px}.group{height:42px}.group img{width:32px;margin:0 -7px}.group img:last-child{right:18px}nav button{padding:4px 0}section{gap:12px}article{flex:1.35}.cell img{width:65px}.grid{gap:6px}.title small{display:none}.sizes button{padding:5px 13px}.pick{gap:5px;font-size:13px}#drag img{left:2%;width:46px}.controls{gap:4px;font-size:13px}}
 @media(max-width:760px){section{flex-direction:column}header small{display:none}h1{font-size:22px}#sys{font-size:12px;padding:7px 10px}nav{grid-template-columns:repeat(5,1fr)}.cell{min-height:86px;font-size:12px}.cell img{width:54px}#view{width:100%}nav button{font-size:11px}section{margin-top:12px}.title{margin-bottom:8px}h2{font-size:16px}}
 @media(max-width:390px){nav{grid-template-columns:repeat(4,1fr)}.grid{gap:4px}.cell{font-size:11px}}
+.tones{display:flex;gap:5px}.tones button{padding:5px 10px;font-size:13px}
+@media(max-width:1020px){.tones button{padding:4px 6px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -61,6 +63,7 @@ footer{text-align:center;margin:8px auto 0;line-height:1.8}
 <div id="view"><img alt=""></div>
 <output aria-live="polite"></output>
 <div class="controls">指针大小<div class="sizes" aria-label="指针大小"><button>小</button><button>中</button><button>大</button></div></div>
+<div class="controls">指针明暗<div class="tones" aria-label="指针明暗"><button>原色</button><button>稍暗</button><button>较深</button><button>更深</button></div></div>
 <div class="pick"><input id="test" aria-label="文字输入" placeholder="输入几个字试试" autocomplete="off"><a href="#test">试试链接</a></div>
 <div id="drag"><img alt=""><p>按住并拖动角色</p></div>
 </aside>
@@ -69,11 +72,12 @@ footer{text-align:center;margin:8px auto 0;line-height:1.8}
 </main>
 <script>
 'use strict';
-const {cast,names,roles,lineup,sizes}=/*PACK*/;
+const {cast,names,roles,lineup,sizes,tones}=/*PACK*/;
 const $=selector=>document.querySelector(selector);
 const native='default help progress wait crosshair text default not-allowed move ew-resize nesw-resize pointer ns-resize nwse-resize default default'.split(' ');
 const team=cast.length,sys=$('#sys'),drag=$('#drag'),spot=$('#view'),large=$('#view img'),sizeButtons=[...document.querySelectorAll('.sizes button')];
-let hero=team,size=1,pose=0,system=false;
+const toneButtons=[...document.querySelectorAll('.tones button')];
+let hero=team,size=1,pose=0,tone=0,system=false;
 const owner=i=>hero===team?lineup[i]:hero, asset=i=>cast[owner(i)].poses[i];
 const tabs=names.map((name,k)=>{
   const b=document.createElement('button');
@@ -93,20 +97,29 @@ function show(i){
   cells.forEach((c,j)=>c.setAttribute('aria-pressed',i===j));
   $('output').textContent=(system?'系统指针':names[owner(i)]+' · '+asset(i).title)+'　/　'+roles[i];
 }
-function cursor(i,im){
+function cursor(i,im,shade=tone){
+  const slot=size+shade*sizes.length;
   if(system)return native[i];
   const item=asset(i);
   if(!item.urls)item.urls=[];
-  if(!item.urls[size]){
+  if(!item.urls[slot]){
     const c=document.createElement('canvas');c.width=c.height=sizes[size];
     const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,c.width,c.height);
-    item.urls[size]='url("'+c.toDataURL()+'") '+item.spots[size].join(' ')+', '+native[i];
+    if(shade){
+      const image=ctx.getImageData(0,0,c.width,c.height),data=image.data,table=tones[shade];
+      for(let p=0;p<data.length;p+=4){
+        for(let k=p;k<p+3;k++)data[k]=table[data[k]];
+      }
+      ctx.putImageData(image,0,0);
+    }
+    item.urls[slot]='url("'+c.toDataURL()+'") '+item.spots[size].join(' ')+', '+native[i];
   }
-  return item.urls[size];
+  return item.urls[slot];
 }
 function render(){
   $('h2').textContent=names[hero]+'　/　指针状态';
   tabs.forEach((b,k)=>b.setAttribute('aria-pressed',k===hero));
+  toneButtons.forEach((b,k)=>b.setAttribute("aria-pressed",k===tone&&!system));
   sizeButtons.forEach((b,k)=>b.setAttribute('aria-pressed',k===size&&!system));
   sys.setAttribute('aria-pressed',system);sys.textContent=system?'返回角色指针':'对比系统指针';
   cells.forEach((cell,i)=>{
@@ -115,7 +128,10 @@ function render(){
       if(!im.naturalWidth)return;
       cell.style.cursor=cursor(i,im);
       if(pose===i)spot.style.cursor=cell.style.cursor;
-      if(i===0)document.body.style.cursor=cell.style.cursor;
+      if(i===0){
+        document.body.style.cursor=cell.style.cursor;
+        toneButtons.forEach((b,k)=>b.style.cursor=cursor(0,im,k));
+      }
       if(i===5)$('#test').style.cursor=cell.style.cursor;
       if(i===11)$('a').style.cursor=cell.style.cursor;
       if(i===8)drag.style.cursor=cell.style.cursor;
@@ -126,6 +142,7 @@ function render(){
   drag.querySelector('img').src=cast[owner(8)].face;
   show(pose);
 }
+toneButtons.forEach((b,i)=>b.onclick=()=>{tone=i;system=false;render()});
 sizeButtons.forEach((b,i)=>b.onclick=()=>{size=i;system=false;render()});
 sys.onclick=()=>{system=!system;render()};
 $('#test').onpointerenter=$('#test').onfocus=()=>show(5);

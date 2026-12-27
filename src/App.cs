@@ -17,8 +17,8 @@ using Brush=System.Windows.Media.Brush;
 [assembly:System.Reflection.AssemblyTitle("逐火指针")]
 [assembly:System.Reflection.AssemblyDescription("翁法罗斯 · 黄金裔桌面指针")]
 [assembly:System.Reflection.AssemblyProduct("逐火指针")]
-[assembly:System.Reflection.AssemblyVersion("1.0.5.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.5.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.6.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.6.0")]
 
 partial class Studio:Window {
     const int W=1140,H=794;
@@ -37,7 +37,11 @@ partial class Studio:Window {
     Button restore,apply;
     Border scene;
     Image large;
-    TextBlock caption,subtitle,status,sizeHint,heading;
+    TextBlock caption,subtitle,status,heading;
+    readonly Border[] toneBoxes=new Border[4];
+    readonly TextBlock[] toneLabels=new TextBlock[4];
+    readonly Button[] toneButtons=new Button[4];
+    int tone,liveTone,tempTone;
     Brush landscape;
     static Brush B(string hex){var b=(Brush)new BrushConverter().ConvertFromString(hex);b.Freeze();return b;}
     static T Add<T>(Canvas parent,T c,double x,double y,double w,double h) where T:FrameworkElement {
@@ -78,7 +82,7 @@ partial class Studio:Window {
 
     public Studio(Theme data,Settings environment=null){
         settings=environment??new Settings();
-        theme=data;Title="逐火指针  ·  黄金裔   v1.0.5";Background=ink;
+        theme=data;Title="逐火指针  ·  黄金裔   v1.0.6";Background=ink;
         FontFamily=new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
@@ -88,8 +92,8 @@ partial class Studio:Window {
         MinWidth=Math.Min(Width,800);MinHeight=Math.Min(Height,558);
         Content=new Viewbox{Child=page,Stretch=Stretch.Uniform};
         page.Background=new LinearGradientBrush(Color.FromRgb(22,34,62),Color.FromRgb(12,18,35),65);
-        live=settings.Current(out liveSize);
-        if(live>=0){hero=live;chosen=liveSize;}
+        live=settings.Current(out liveSize,out liveTone);
+        if(live>=0){hero=live;chosen=liveSize;tone=liveTone;}
         else if(settings.CanRestore){
             int priorSize;int prior=settings.EarlierSelection(out priorSize);
             if(prior>=0){hero=prior;chosen=priorSize;}
@@ -118,9 +122,10 @@ partial class Studio:Window {
     void CheckDesktopSize(){
         if(temporary>=0)return;
         try{
-            int size;
-            int active=settings.Current(out size);
-            if(active!=live||size!=liveSize){
+            int size,activeTone;
+            int active=settings.Current(out size,out activeTone);
+            if(active!=live||size!=liveSize||activeTone!=liveTone){
+                liveTone=activeTone;
                 live=active;
                 liveSize=size;
                 previousWidth=0;
@@ -208,15 +213,21 @@ partial class Studio:Window {
         caption=Text(page,"",x+3,522,w-6,38,21,paper,true,true);
         subtitle=Text(page,"",x,559,w,24,13,gold,false,true);
         Round(page,x+24,594,w-48,1,line,line,0,0);
-        Text(page,"指针大小",x+24,605,100,38,15,paper,true);
-        sizeHint=Text(page,"",x+108,605,285,38,12,muted);
-        sizeHint.TextAlignment=TextAlignment.Right;
+        Text(page,"指针大小",x+24,601,92,34,14,paper,true);
         for(int z=0;z<3;z++){
-            int j=z,xx=x+24+126*z;
-            scales[z]=Round(page,xx,645,118,34,ink,line,8);
-            sizeTexts[z]=Text(page,SetInfo.ScaleNames[z],xx,644,118,34,14,paper,true,true);
-            var button=Hit(page,SetInfo.ScaleNames[z]+"号指针",xx,645,118,34,()=>ChooseSize(options[j]),scales[z]);
+            int j=z,xx=x+111+96*z;
+            scales[z]=Round(page,xx,602,90,33,ink,line,8);
+            sizeTexts[z]=Text(page,SetInfo.ScaleNames[z],xx,601,90,33,14,paper,true,true);
+            var button=Hit(page,SetInfo.ScaleNames[z]+"号指针",xx,602,90,33,()=>ChooseSize(options[j]),scales[z]);
             button.ToolTip="基准尺寸 "+options[z]+" 像素，会随 Windows 缩放";
+        }
+        Text(page,"指针明暗",x+24,645,92,34,14,paper,true);
+        for(int z=0;z<4;z++){
+            int j=z,xx=x+111+72*z;
+            toneBoxes[z]=Round(page,xx,646,66,33,ink,line,8);
+            toneLabels[z]=Text(page,PointerTone.Labels[z],xx,645,66,33,13,paper,true,true);
+            var button=toneButtons[z]=Hit(page,PointerTone.Labels[z]+"指针",xx,646,66,33,()=>ChooseTone(j),toneBoxes[z]);
+            button.ToolTip="悬停试色，只调跟随鼠标的角色和符号。已启用的方案点击后立即更新。";
         }
         apply=ActionButton("应用到桌面",x+24,692,w-48,45,gold,ink,()=>Change(hero));
         status=Text(page,"",x-4,738,w+8,23,12,muted,false,true);
@@ -259,35 +270,43 @@ partial class Studio:Window {
         UpdateCursors();ShowPose(pose);UpdateStatus();
     }
     void ChooseSize(int size){
-        chosen=size;live=settings.Current(out liveSize);
+        chosen=size;live=settings.Current(out liveSize,out liveTone);
         UpdateCursors();UpdateStatus();
         if(temporary>=0){if(temporary==hero)UseTemporary();}else if(live==hero)Change(hero);
+    }
+    void ChooseTone(int value){
+        tone=value;
+        ChooseSize(chosen);
     }
     void UpdateCursors(){
         int px=Math.Min(256,(int)Math.Round(chosen*dpi));
         double scale=chosen==32?.66:chosen==48?.86:1;
         large.RenderTransformOrigin=new Point(.5,.5);
         large.RenderTransform=new ScaleTransform(scale,scale);
-        for(int i=0;i<16;i++)trials[i].Cursor=theme.Get(hero,i,px);
+        for(int i=0;i<16;i++)trials[i].Cursor=theme.Get(hero,i,px,tone);
         scene.Cursor=trials[pose].Cursor;
         for(int i=0;i<3;i++){
             scales[i].Background=options[i]==chosen?B("#393C49"):ink;
             scales[i].BorderBrush=options[i]==chosen?gold:line;
             sizeTexts[i].Foreground=options[i]==chosen?gold:muted;
         }
+        for(int i=0;i<toneButtons.Length;i++){
+            toneButtons[i].Cursor=theme.Get(hero,0,px,i);
+            toneBoxes[i].Background=tone==i?B("#393C49"):ink;
+            toneBoxes[i].BorderBrush=tone==i?gold:line;
+            toneLabels[i].Foreground=tone==i?gold:muted;
+        }
         Mouse.UpdateCursor();
     }
     void UpdateStatus(){
         restore.IsEnabled=temporary>=0||settings.CanRestore;
         if(temporary>=0){
-            apply.IsEnabled=hero!=temporary||chosen!=tempSize;
-            sizeHint.Text=hero==temporary?"切换大小仅在本次生效":"切换方案仅在本次生效";
+            apply.IsEnabled=hero!=temporary||chosen!=tempSize||tone!=tempTone;
             status.Text="临时使用  ·  "+SetInfo.Name[temporary]+"  ·  退出窗口时恢复";
             return;
         }
-        apply.IsEnabled=live!=hero||chosen!=liveSize||!settings.SizeMatches(chosen);
-        sizeHint.Text=live==hero?"切换大小会立即更新桌面":"仅在窗口内预览，应用后生效";
-        status.Text=apply.IsEnabled?"应用前自动备份当前指针和大小":"桌面正在使用  ·  "+SetInfo.Name[live]+"  ·  "+SetInfo.ScaleNames[Array.IndexOf(options,liveSize)];
+        apply.IsEnabled=live!=hero||chosen!=liveSize||tone!=liveTone||!settings.SizeMatches(chosen);
+        status.Text=apply.IsEnabled?"悬停试色，仅调整跟随鼠标的指针":"桌面正在使用  ·  "+SetInfo.Name[live]+"  ·  "+SetInfo.ScaleNames[Array.IndexOf(options,liveSize)]+"  ·  "+PointerTone.Labels[liveTone];
     }
     void RestoreSession(){
         try{settings.ResetTemporary();}
@@ -295,11 +314,11 @@ partial class Studio:Window {
     }
     void EndTemporary(){
         RestoreSession();temporary=-1;
-        live=settings.Current(out liveSize);UpdateStatus();
+        live=settings.Current(out liveSize,out liveTone);UpdateStatus();
         status.Text="已结束临时使用，恢复了之前的指针";
     }
     void UseTemporary(){
-        try{settings.Temporary(theme,hero,chosen);temporary=hero;tempSize=chosen;UpdateStatus();}
+        try{settings.Temporary(theme,hero,chosen,tone);temporary=hero;tempSize=chosen;tempTone=tone;UpdateStatus();}
         catch(Exception e){
             temporary=settings.HasTemporary?hero:-1;
             UpdateStatus();
@@ -309,8 +328,8 @@ partial class Studio:Window {
     void Change(int k){
         try{
             if(temporary>=0){if(k<0)EndTemporary();else UseTemporary();return;}
-            settings.Change(k,chosen);
-            live=settings.Current(out liveSize);UpdateStatus();
+            settings.Change(k,chosen,tone);
+            live=settings.Current(out liveSize,out liveTone);UpdateStatus();
             if(k<0)status.Text="已恢复原设置，保留了其他程序更换的指针";
         }catch(Settings.AccessDenied e){
             if(k<0){MessageBox.Show(this,e.Message+"\n请关闭窗口，从开始菜单或文件资源管理器重新打开逐火指针后恢复。备份已保留。","未能恢复");return;}
@@ -324,8 +343,8 @@ partial class Studio:Window {
         var file=new SaveFileDialog{FileName="逐火指针-黄金裔全套.zip",Filter="ZIP 文件|*.zip"};
         if(file.ShowDialog(this)!=true)return;
         try{
-            using(var data=Theme.Pack())using(var output=File.Create(file.FileName))data.CopyTo(output);
-            status.Text="已导出 13 套单人指针和「逐火同行」混搭方案";
+            using(var output=File.Create(file.FileName))Theme.Export(output,tone);
+            status.Text="已导出全部方案  ·  "+PointerTone.Labels[tone];
         }catch(Exception e){MessageBox.Show(this,e.Message,"导出失败");}
     }
     void Snapshot(string name){
@@ -350,6 +369,13 @@ partial class Studio:Window {
     [STAThread]public static int Main(string[] args){
         if(args.Length==1&&args[0]=="--restore-on-uninstall"){
             try{new Settings().Uninstall();return 0;}catch{return 1;}
+        }
+        if(args.Length==2&&args[0]=="--tone"){
+            int selected;
+            if(!int.TryParse(args[1],out selected)||selected<0||selected>=PointerTone.Labels.Length)return 2;
+            try{new Settings().ChangeActiveTone(selected);return 0;}
+            catch(Settings.AccessDenied){return 5;}
+            catch(Exception){return 1;}
         }
         if(args.Length==1&&args[0]=="--check-access"){
             try{new Settings().CheckAccess();return 0;}

@@ -2,7 +2,7 @@
 
 《崩坏：星穹铁道》翁法罗斯主题的 Windows 鼠标指针工具。13 位黄金裔各有 16 个静态表情，共 208 个独立动作。默认的「逐火同行」把 13 位角色放进同一套方案，输入文字时那刻夏批论文，移动时赛飞儿背着钱袋跑，忙碌时蝴蝶停在遐蝶鼻尖。
 
-[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.5/ChrysosCursors-1.0.5.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.5/ChrysosCursors-1.0.5-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
+[下载 MSI 安装包](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.6/ChrysosCursors-1.0.6.msi) · [下载便携版](https://github.com/LeonisK/ChrysosCursors/releases/download/v1.0.6/ChrysosCursors-1.0.6-portable.zip) · [全部版本与校验值](https://github.com/LeonisK/ChrysosCursors/releases)
 
 ![逐火同行桌面版，右侧是翁法罗斯双环星带和麦田](docs/preview.png)
 
@@ -13,9 +13,13 @@
 3. 点击「恢复原指针」还原之前的方案。安装版卸载时尝试恢复，便携版请先恢复再删除。备份和指针保存在 `%LOCALAPPDATA%\ChrysosCursors`。
 4. 「导出指针包」包含 13 套单人方案与 1 套混搭方案，每个 CUR 文件带 32、48、64、96、128 和 256 像素六种分辨率。
 
+**指针明暗**
+
+把鼠标移到「原色、稍暗、较深、更深」上对比跟手指针。角色和符号一起调整，右侧大图保持原有明暗作为对照。已应用到桌面的方案点击档位会立即更新。其他角色可先试用，选好后点「应用到桌面」。导出包沿用所选档位。
+
 **从旧版升级**
 
-安装更新会保留当前桌面方案和备份。相较于 v1.0.4，人物放大约 15%，箭头缩小 30%。指针保留原有透明边缘，高光降低约 15%，加深了暗部线条，顶部角色栏保持原样。若已有旧版指针在用，打开新版后点击一次「应用到桌面」即可使用新的比例和配色。
+安装更新会保留当前桌面方案和备份。相较于 v1.0.4，人物放大约 15%，箭头缩小 30%。指针保留原有透明边缘，高光降低约 15%，加深了暗部线条，顶部角色栏保持原样。若已有 v1.0.4 或更早版本的指针在用，打开新版后点击一次「应用到桌面」即可使用新的比例和配色。
 
 **临时使用**
 

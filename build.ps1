@@ -32,7 +32,7 @@ if($LASTEXITCODE){throw 'Web compiler error'}
 if($LASTEXITCODE){throw 'Web builder error'}
 Copy-Item -LiteralPath 'src\使用说明.txt' -Destination release -Force
 & .\installer.ps1
-$base='dist\ChrysosCursors-1.0.5'
+$base='dist\ChrysosCursors-1.0.6'
 Compress-Archive -LiteralPath 'release\逐火指针.exe','release\悬停试用.html','release\使用说明.txt' -DestinationPath "$base-portable.zip" -Force
 Compress-Archive -LiteralPath "$base.msi",'release\使用说明.txt' -DestinationPath "$base-share.zip" -Force
 @("$base.msi","$base-portable.zip","$base-share.zip") | ForEach-Object {

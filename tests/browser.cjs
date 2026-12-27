@@ -9,7 +9,14 @@ const {chromium}=require('playwright'),path=require('path'),{pathToFileURL}=requ
    let ids=new Set();
    for(const b of tabs){
     b.click();
+    // decode() can resolve before the load handler has set the new cursor.
+    const pending=cells.map(c=>c.querySelector('img')).filter(im=>!im.complete);
+    await Promise.all(pending.map(im=>new Promise((resolve,reject)=>{
+      im.addEventListener('load',resolve,{once:true});
+      im.addEventListener('error',reject,{once:true});
+    })));
     await Promise.all(cells.map(c=>c.querySelector('img').decode()));
+    for(let i=0;i<cells.length;i++)if(!asset(i).urls?.[size])throw new Error('cursor missing after load');
     for(const c of cells){
      c.dispatchEvent(new Event('pointerenter'));
      if(!c.style.cursor.includes('data:image/png')||!document.querySelector('output').textContent.includes(asset(+c.dataset.role).title))throw new Error('cursor');
@@ -25,6 +32,13 @@ const {chromium}=require('playwright'),path=require('path'),{pathToFileURL}=requ
   await page.click('#sys');await page.waitForFunction(()=>getComputedStyle(document.querySelector('input')).cursor==='text');
   await page.click('#sys');
   for(const b of await page.locator('.sizes button').all())await b.click();
+  const tones=new Set(),preview=await page.locator('#view img').getAttribute('src');
+  for(const b of await page.locator('.tones button').all()){
+   await b.click();
+   tones.add(await page.locator('.cell').first().evaluate(el=>el.style.cursor));
+   assert.equal(preview,await page.locator('#view img').getAttribute('src'));
+  }
+  assert.equal(tones.size,4);console.log("Four pointer tones, artwork unchanged.");
   await page.locator('.cell').first().hover();
   await page.screenshot({path:'build/browser.png',fullPage:true});
   for(const width of [375,768,1240]){
